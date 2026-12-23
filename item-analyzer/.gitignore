@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+build/cache/
+dist/
+# 응시자 자료와 분석 결과는 올리지 않는다 (samples의 모의 자료만 예외)
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.html
+!samples/*.xlsx
+!samples/*.html
