@@ -1,0 +1,4 @@
+*.bat text eol=crlf
+*.ico binary
+*.xlsx binary
+*.png binary
