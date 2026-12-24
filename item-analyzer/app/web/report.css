@@ -46,6 +46,7 @@ svg text{font-family:inherit;fill:var(--sub)}
 .map .g0{background:var(--gb);color:var(--gt)}.map .g1{background:var(--wb);color:var(--wt)}.map .g2{background:var(--c);color:#fff}
 .map button:hover,.map button:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
 .map h3{grid-column:1/-1;font-size:14px;margin:10px 0 0;color:var(--sub)}
+.irt2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px}#report .irt2 .ph{margin:0 0 8px;display:block}
 .tw{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
 th{white-space:nowrap;font-weight:700;color:var(--sub);text-align:right;border-bottom:2px solid #d5dbea;padding:7px 8px;vertical-align:bottom;line-height:1.35}
@@ -74,7 +75,7 @@ td.k{font-weight:700;color:#2350c8;background:#e8eefe}
 .seg button:focus-visible,.chips button:focus-visible,.printbtn:focus-visible{outline:3px solid #9db6fb;outline-offset:1px}
 .tip{position:fixed;z-index:50;pointer-events:none;background:#1b2340;color:#fff;border-radius:10px;padding:7px 10px;font-size:13px;line-height:1.45;max-width:270px;display:none}
 .printbtn{float:right;font:inherit;font-size:14px;border:0;background:#eceff8;border-radius:10px;padding:8px 16px;cursor:pointer}
-@media(max-width:760px){.sum{grid-template-columns:1fr}.sum .dn{max-width:170px;margin:auto}.panel{padding:14px 12px}.verdict{padding:22px 20px}.chip{margin-left:0}.two{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.card .in{grid-template-columns:1fr}.standalone #report{padding:24px 16px 48px}}
+@media(max-width:760px){.irt2{grid-template-columns:1fr}.sum{grid-template-columns:1fr}.sum .dn{max-width:170px;margin:auto}.panel{padding:14px 12px}.verdict{padding:22px 20px}.chip{margin-left:0}.two{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.card .in{grid-template-columns:1fr}.standalone #report{padding:24px 16px 48px}}
 @media print{@page{size:A4;margin:14mm 12mm}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-size:10pt}.standalone #report{max-width:none;padding:0}.flt,.printbtn,.tip{display:none!important}

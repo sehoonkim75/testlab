@@ -1,0 +1,86 @@
+# -*- coding: utf-8 -*-
+"""IRT 회귀 시험. 기준값은 R의 mirt 1.49로 같은 자료와 같은 사전분포(log a ~ N(0, 0.5²))를 써서 구했다."""
+import io, os, sys, unittest
+import numpy as np, openpyxl
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app"))
+import engine as e, export, irt
+
+# 문항별 (a, b, a 표준오차, b 표준오차)
+MIRT = {"1PL": [(1.057, 1.178, .052, .114), (1.057, -.542, .052, .099), (1.057, .483, .052, .098), (1.057, -.493, .052, .099), (1.057, -.767, .052, .104),
+                (1.057, .143, .052, .095), (1.057, .531, .052, .099), (1.057, -.373, .052, .097), (1.057, -.574, .052, .1), (1.057, .26, .052, .096)],
+        "2PL": [(.889, 1.337, .141, .199), (1.222, -.494, .162, .098), (1.691, .372, .224, .077), (.711, -.667, .115, .158), (1.13, -.735, .154, .116),
+                (.949, .154, .134, .104), (1.284, .472, .171, .093), (1.034, -.379, .142, .104), (1.316, -.5, .172, .094), (.552, .43, .102, .174)]}
+MIRT_FIT = {"1PL": (-3731.639, .037699, .958612), "2PL": (-3707.637, 0, 1)}
+
+
+def ref():
+    g = np.random.default_rng(11); a = np.exp(g.normal(0, .35, 10)); b = g.normal(-.3, 1, 10)
+    return (g.random((600, 10)) < irt.prob(a, b, g.normal(size=600))).astype(int)
+
+
+def sim(N, K, seed=1, dims=1, slope=.3):
+    g = np.random.default_rng(seed); a, b, t = np.exp(g.normal(0, slope, K)), g.normal(-.4, .9, K), g.normal(size=(N, dims))
+    P = np.column_stack([irt.prob(a[[j]], b[[j]], t[:, j * dims // K])[:, 0] for j in range(K)])
+    return (g.random((N, K)) < P).astype(int), a, b, t
+
+
+def items(K, dom=None):
+    return [dict(name=str(j + 1), domain=dom[j] if dom else "") for j in range(K)]
+
+
+class Mirt(unittest.TestCase):
+    def test_parameters_and_fit(self):
+        X = ref()
+        for m in ("1PL", "2PL"):
+            f = irt.fit(X, m, tol=1e-6); self.assertTrue(f["converged"])
+            got = np.column_stack([f["a"], f["b"], f["sa"], f["sb"]]); self.assertLess(np.abs(got - np.array(MIRT[m])).max(), .003, m)
+            ll, rmsea, cfi = MIRT_FIT[m]; r = irt.fit_index(X, f); self.assertAlmostEqual(f["ll"], ll, delta=.02)
+            self.assertAlmostEqual(r[0], rmsea, places=3); self.assertAlmostEqual(r[1], cfi, places=3)
+
+
+class Rules(unittest.TestCase):
+    def test_recovers_true_values(self):
+        X, a, b, t = sim(3000, 40); f = irt.fit(X, "2PL")
+        self.assertGreater(np.corrcoef(f["a"], a)[0, 1], .95); self.assertGreater(np.corrcoef(f["b"], b)[0, 1], .99); self.assertGreater(np.corrcoef(f["theta"], t[:, 0])[0, 1], .9)
+
+    def test_model_follows_sample_size(self):
+        run = lambda N, m: irt.analyze(sim(N, 15)[0], items(15), m)[0]
+        for N, m, want in ((99, "auto", None), (100, "auto", "1PL"), (499, "auto", "1PL"), (500, "auto", "2PL"), (499, "2PL", "1PL"), (60, "1PL", "1PL"), (600, "1PL", "1PL"), (600, "off", None)):
+            r = run(N, m); self.assertEqual(r["on"], want is not None, (N, m)); self.assertEqual(r.get("model"), want, (N, m)); self.assertTrue(r["on"] or r["why"])
+        self.assertTrue(run(499, "2PL")["notes"]); self.assertTrue(run(60, "1PL")["notes"])
+
+    def test_two_abilities_are_flagged_and_domains_shown_first(self):
+        X = sim(1500, 40, dims=2)[0]; r, th = irt.analyze(X, items(40, ["가"] * 20 + ["나"] * 20))
+        self.assertEqual([s["level"] for s in r["scales"]], [2, 0, 0]); self.assertEqual(r["first"], 1); self.assertEqual(sorted(th), [0, 1, 2])
+        self.assertEqual(irt.analyze(sim(1500, 40)[0], items(40))[0]["scales"][0]["level"], 0)
+
+    def test_dependent_pair_is_found(self):
+        X = sim(1500, 20)[0]; X[:, 5] = np.where(np.random.default_rng(3).random(1500) < .7, X[:, 4], X[:, 5])
+        s = irt.analyze(X, items(20))[0]["scales"][0]; self.assertEqual(s["dep"][0][:2], [5, 6])
+
+    def test_unusable_items_are_excluded(self):
+        X = sim(600, 20)[0]; X[:, 0] = 1; X[:, 1] = 0; X[:, 2] = 1 - X[:, 2]
+        r, _ = irt.analyze(X, items(20, ["가"] * 17 + ["나"] * 3)); s = r["scales"][0]
+        self.assertEqual(s["excluded"], [[1, "전원 정답"], [2, "전원 오답"], [3, "역변별"]]); self.assertNotIn(3, [i["no"] for i in s["items"]])
+        self.assertFalse(r["scales"][2]["ok"]); self.assertTrue(r["scales"][2]["why"])
+
+    def test_no_usable_scale(self):
+        r, th = irt.analyze(sim(300, 4)[0], items(4)); self.assertFalse(r["on"]); self.assertTrue(r["why"]); self.assertEqual(th, {})
+
+    def test_many_items_skip_fit(self):
+        s = irt.analyze(sim(300, 110)[0], items(110))[0]["scales"][0]; self.assertIsNone(s["level"]); self.assertIsNone(s["rmsea"]); self.assertTrue(s["ok"])
+
+
+class Engine(unittest.TestCase):
+    def test_ctt_unchanged_and_exports(self):
+        X = sim(300, 24)[0]; d = dict(A=np.where(X == 1, "1", "2").astype(object), ids=["응시%d" % i for i in range(300)])
+        it = [dict(name=str(j + 1), key="1", domain="가" if j < 12 else "나") for j in range(24)]
+        a, da = e.analyze(d, it, ["1", "2", "3"]); b, db = e.analyze(d, it, ["1", "2", "3"], irt_mode="auto")
+        self.assertNotIn("irt", a); r = b.pop("irt"); self.assertEqual(a, b); b["irt"] = r
+        w = openpyxl.load_workbook(io.BytesIO(export.result_xlsx(b, db))); self.assertEqual(w["IRT능력"].max_row, 301); self.assertEqual(w["IRT문항"].max_row, 49)
+        self.assertNotIn("IRT요약", openpyxl.load_workbook(io.BytesIO(export.result_xlsx(a, da))).sheetnames)
+        h = export.report_html(b).decode("utf-8"); self.assertIn('"irt"', h); self.assertNotIn("응시299", h)
+
+
+if __name__ == "__main__":
+    unittest.main()

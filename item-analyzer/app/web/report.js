@@ -128,6 +128,30 @@ function card(i,D){
   ${i.opts.map(o=>`<tr><td class="m ${o.key?'k':''}">${E(o.o)}</td><td class="l" style="min-width:0"><i class="bar" style="width:${(o.p*100).toFixed(1)}%;background:${ocol(i,o)[0]}"></i></td><td>${pc(o.p)}</td><td>${pc(o.hi,0)}</td><td>${pc(o.lo,0)}</td><td>${nf(o.r)}</td></tr>`).join('')}
   </tbody></table><div>${curve(i)}</div></div></article>`;}
 
+// ---- 문항반응이론(IRT)
+const IL=['가정에 맞음','참고용','사용 주의'];
+function wright(s){const W=440,H=290,L=8,R=8,T=26,B=42,n=s.hist,m=Array(16).fill(0),X=v=>L+(v+4)/8*(W-L-R);s.items.forEach(i=>m[Math.min(15,Math.max(0,Math.floor((i.b+4)/.5)))]++);
+  const z=T+(H-T-B-32)*.55,f1=(z-T-4)/Math.max(...n),f2=(H-B-30-z)/Math.max(...m),u=(W-L-R)/16;let o=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="응시자 능력과 문항 난이도의 분포">`;
+  for(let k=0;k<16;k++){const x=X(k/2-4),t=`${nf(k/2-4,1)} ~ ${nf(k/2-3.5,1)}`;
+    if(n[k])o+=`<rect class="bn" data-t="능력 ${t}&lt;br&gt;응시자 ${n0(n[k])}명" x="${x+1.5}" y="${z-n[k]*f1}" width="${u-3}" height="${n[k]*f1}" rx="3" fill="${KEY}"/>`+(n[k]*f1>0?`<text x="${x+u/2}" y="${z-n[k]*f1-4}" font-size="10" text-anchor="middle">${n0(n[k])}</text>`:'');
+    if(m[k])o+=`<rect class="bn" data-t="난이도 ${t}&lt;br&gt;${m[k]}문항" x="${x+1.5}" y="${z}" width="${u-3}" height="${m[k]*f2}" rx="3" fill="#f2683c"/><text x="${x+u/2}" y="${z+m[k]*f2+11}" font-size="10" text-anchor="middle">${m[k]}</text>`;}
+  for(let v=-4;v<=4;v+=2)o+=`<text x="${X(v)}" y="${H-B+18}" font-size="11.5" text-anchor="${v===-4?'start':v===4?'end':'middle'}">${v}</text>`;
+  return o+`<line x1="${L}" x2="${W-R}" y1="${z}" y2="${z}" stroke="#b4bdd3"/><text x="${L}" y="14" font-size="12" style="fill:${KEY};font-weight:700">응시자(명)</text><text x="${L}" y="${H-B-2}" font-size="12" style="fill:#b8431c;font-weight:700">문항(개)</text><text x="${W/2}" y="${H-5}" font-size="11.5" text-anchor="middle">능력(θ)과 난이도(b). 양 끝 칸은 그 밖의 값을 포함합니다</text></svg>`;}
+function infoc(D,s){const W=440,H=290,L=34,R=8,T=14,B=42,mx=Math.max(...s.info),st=[.2,.5,1,2,5,10,20,50,100].find(q=>mx/q<=5)||1000,top=st*Math.max(1,Math.ceil(mx/st)),X=v=>L+(v+4)/8*(W-L-R),Y=v=>T+(1-v/top)*(H-T-B),p=D.irt.grid.map((g,k)=>X(g).toFixed(1)+' '+Y(s.info[k]).toFixed(1)).join('L');
+  let o=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="검사정보함수">`;for(let k=0;k*st<=top+1e-9;k++)o+=`<line x1="${L}" x2="${W-R}" y1="${Y(k*st)}" y2="${Y(k*st)}" stroke="${k?'#e6e9f3':'#b4bdd3'}"/><text x="${L-6}" y="${Y(k*st)+4}" font-size="11.5" text-anchor="end">${+(k*st).toFixed(1)}</text>`;
+  o+=`<path d="M${p}L${X(4)} ${Y(0)}L${X(-4)} ${Y(0)}Z" fill="#dfe7fe"/><path d="M${p}" fill="none" stroke="${KEY}" stroke-width="3.5" stroke-linecap="round"/>`;
+  for(let v=-4;v<=4;v+=2)o+=`<text x="${X(v)}" y="${H-B+18}" font-size="11.5" text-anchor="${v===4?'end':'middle'}">${v}</text>`;
+  const u=(W-L-R)/40;D.irt.grid.forEach((g,k)=>o+=`<rect class="bn" data-t="능력 ${nf(g,1)}&lt;br&gt;정보량 ${nf(s.info[k])}, 표준오차 ${nf(1/Math.sqrt(s.info[k]+1))}" x="${X(g)-u/2}" y="${T}" width="${u}" height="${H-T-B}" fill="transparent"/>`);
+  return o+`<text x="${(L+W-R)/2}" y="${H-5}" font-size="11.5" text-anchor="middle">능력(θ)</text></svg>`;}
+function irtSec(D){const Q=D.irt;if(!Q||!Q.on)return'';const nm=n=>E(D.items[n-1].name),two=Q.model==='2PL',all=Q.scales,show=Q.first===0?[all[0]]:all.slice(1).filter(s=>s.ok),lv=s=>s.level==null?'–':`<span class="tag g${s.level}">${IL[s.level]}</span>`;
+  const row=(s,i)=>`<tr><td class="m">${nm(i.no)}</td><td>${pc(i.p)}</td>${two?`<td>${nf(i.a)}</td><td>${nf(i.sa)}</td>`:''}<td>${nf(i.b)}</td><td>${nf(i.sb)}</td><td class="l">${E(i.notes.join(', '))}</td></tr>`;
+  const one=s=>`<div class="dg"><h3>${E(s.name)}<small>${s.k}문항</small>${lv(s)}</h3><p class="lead">${s.msg.map(E).join(' ')}${two?'':` 모든 문항의 변별도(a)는 ${nf(s.items[0].a)}로 같습니다.`}${s.excluded.length?` 계산에서 뺀 문항은 ${s.excluded.map(x=>`${nm(x[0])}(${E(x[1])})`).join(', ')}입니다.`:''}${s.dep.length?` 의존이 의심되는 쌍: ${s.dep.slice(0,6).map(x=>`${nm(x[0])}–${nm(x[1])}`).join(', ')}${s.ndep>6?` 외 ${s.ndep-6}개`:''}.`:''}</p>
+  <div class="irt2 nb"><div class="panel"><h3 class="ph">응시자 능력과 문항 난이도</h3>${wright(s)}</div><div class="panel"><h3 class="ph">검사정보함수</h3>${infoc(D,s)}</div></div>
+  <div class="tw"><table><thead><tr><th class="m">문항</th><th>정답률</th>${two?'<th>변별도(a)</th><th>표준오차</th>':''}<th>난이도(b)</th><th>표준오차</th><th class="l">비고</th></tr></thead><tbody>${s.items.map(i=>row(s,i)).join('')}</tbody></table></div></div>`;
+  return`${h2('layers','문항반응이론(IRT) 분석','pb')}<p class="lead">${Q.model} 모형으로 응시자 능력과 문항 난이도를 같은 척도에 놓고 추정했습니다. 능력은 평균 0, 표준편차 1을 기준으로 하며, 척도가 다르면 숫자를 서로 비교할 수 없습니다. 이 결과는 문항 양호도 판정에 쓰지 않았습니다.${Q.notes.length?' '+Q.notes.map(E).join(' '):''}</p>
+  <div class="tw"><table><thead><tr><th class="l">척도</th><th>문항 수</th><th class="m">가정 점검</th><th>RMSEA</th><th>CFI</th><th>능력 추정 신뢰도</th><th>의존 의심 쌍</th></tr></thead><tbody>${all.map(s=>`<tr><td class="l">${E(s.name)}</td><td>${s.k}</td>${s.ok?`<td class="m">${lv(s)}</td><td>${nf(s.rmsea,3)}</td><td>${nf(s.cfi,3)}</td><td>${nf(s.rel,3)}</td><td>${s.ndep}</td>`:`<td class="l" colspan="5">${E(s.why)}</td>`}</tr>`).join('')}</tbody></table></div>
+  <p class="cap" style="margin-top:8px">가정 점검은 문항들이 하나의 능력을 재는지 확인합니다. RMSEA ${nf(Q.crit.ok[0])} 이하이고 CFI ${nf(Q.crit.ok[1])} 이상이면 ‘가정에 맞음’, RMSEA ${nf(Q.crit.bad[0])} 초과이거나 CFI ${nf(Q.crit.bad[1])} 미만이면 ‘사용 주의’입니다.${show[0]!==all[0]?' 전체를 한 척도로 보기 어려워 아래에는 영역별 결과만 실었습니다.':''}</p>${show.map(one).join('')}`;}
+
 window.renderReport=function(el,D,opt={}){
   const S=D.summary,T=D.T,it=D.items,dom=D.domains.length>0,g=S.grades,bad=it.filter(i=>i.grade),key=it.filter(i=>i.flags.some(f=>f[1]==='정답 점검'));
   const av=S.alpha==null?'':S.alpha>=.9?'매우 높은 편':S.alpha>=.8?'높은 편':S.alpha>=.7?'무난한 수준':'낮은 편';
@@ -171,7 +195,8 @@ window.renderReport=function(el,D,opt={}){
   ${h2('table','선지 반응분포','pb')}<p class="lead">파란 칸이 정답입니다. 빨간 칸은 ‘정답 점검’에 걸린 오답입니다.</p>
   <div class="tw"><table><thead><tr><th class="m" rowspan="2">문항</th><th class="m" colspan="${D.options.length}">선택률</th><th class="m" colspan="${D.options.length}">총점 상관</th><th rowspan="2">중복<br>마킹</th><th rowspan="2">무응답</th>${oth?'<th rowspan="2">기타</th>':''}</tr><tr>${ths([...D.options,...D.options].map(o=>[E(o)+'번']))}</tr></thead><tbody>
   ${it.map((i,x)=>{const c=o=>o.key?'k':o.rev?'hi2':'';return`${dom&&(!x||it[x-1].domain!==i.domain)?`<tr class="gr"><td class="l" colspan="${D.options.length*2+3+(oth?1:0)}">${E(i.domain)}</td></tr>`:''}<tr class="go" data-i="${i.no}"><td class="m">${E(i.name)}</td>${i.opts.map(o=>`<td class="${c(o)}">${pc(o.p)}</td>`).join('')}${i.opts.map(o=>`<td class="${c(o)}">${nf(o.r)}</td>`).join('')}<td>${pc(i.multi)}</td><td>${pc(i.omit)}</td>${oth?`<td>${pc(i.other)}</td>`:''}</tr>`}).join('')}</tbody></table></div>
-  ${h2('info','분석 절차')}<p class="lead">고전검사이론(CTT)에 따라 아래 순서로 계산했습니다.</p>
+  ${irtSec(D)}
+  ${h2('info','분석 절차')}<p class="lead">고전검사이론(CTT)에 따라 아래 순서로 계산했습니다.${D.irt&&D.irt.on?' IRT는 같은 채점 결과로 따로 추정했습니다.':''}</p>
   <ol class="steps">${[['자료 정리',`빈칸과 0은 무응답, 두 개 이상 표시한 답은 중복 마킹으로 처리했습니다.${S.excluded?` 전체 무응답 ${n0(S.excluded)}명은 제외했습니다.`:''}`],['채점','정답표와 비교해 맞으면 1, 틀리거나 무응답이면 0으로 채점하고 더해 총점을 구했습니다.'],['점수 요약','총점을 100점 만점으로 환산하고 평균, 표준편차(n−1), 평균의 95% 신뢰구간(t분포)을 구했습니다.'],['문항 지표','문항마다 정답률(난이도)과 문항-총점 상관(변별도), 상위 27%와 하위 27% 집단의 정답률 차이를 구했습니다.'],['신뢰도','크론바흐 알파(0/1 채점에서는 KR-20과 같음)와 문항을 하나씩 뺐을 때의 알파를 구했습니다.'],['선지 분석','선지마다 선택률, 총점과의 상관, 점수 집단별 선택률을 구해 오답 선지의 작동과 정답 오류 가능성을 살폈습니다.'],['판정','아래 기준에 따라 양호, 주의, 검토로 나누었습니다.']].map(x=>`<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ol>
   ${h2('target','판정 기준과 지표 설명')}<p class="lead">판정은 통계 신호에 따른 분류입니다. 최종 판단은 문항 내용 검토와 함께 하세요.</p>
   <div class="tw"><table><thead><tr>${ths([['항목','l'],['판정','m'],['기준','l']])}</tr></thead><tbody>${crit.map(c=>`<tr><td class="l">${c[0]}</td><td class="m">${tag(c[1])}</td><td class="l">${c[2]}</td></tr>`).join('')}</tbody></table></div>

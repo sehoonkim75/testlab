@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""CTT 문항분석 엔진: 파일 읽기 → 구조 자동 인식 → 지표 계산 → 양호도 판정"""
+"""문항분석 엔진(CTT): 파일 읽기 → 구조 자동 인식 → 지표 계산 → 양호도 판정"""
 import csv, io, re, unicodedata
 import numpy as np
 
@@ -402,7 +402,8 @@ def tcrit(v):
     return z + (z ** 3 + z) / (4 * v) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * v * v)
 
 
-def analyze(data, items, options, T=None, exclude_blank=True, title="", source="", target=None, show_ids=False):
+def analyze(data, items, options, T=None, exclude_blank=True, title="", source="", target=None, show_ids=False, irt_mode=None):
+    """irt_mode: None이면 IRT를 붙이지 않는다. auto, off, 1PL, 2PL이면 res["irt"]와 det["irt"]에 결과를 넣는다"""
     t = dict(DEFAULT_T); t.update({k: float(v) for k, v in (T or {}).items() if k in t})
     A, ids = data["A"], np.array(data["ids"], dtype=object)
     if target is not None and not 0 < target <= 100:
@@ -488,8 +489,13 @@ def analyze(data, items, options, T=None, exclude_blank=True, title="", source="
                 ci=[rnd(max(0, m - half)), rnd(min(100, m + half))], nge=int((total * c >= target - 1e-9).sum()) if target is not None else None, rsig=rnd(1.645 / np.sqrt(N)))
     rank = np.argsort(-total, kind="stable")
     scores = total[rank].astype(int).tolist()
-    return dict(title=title or "문항분석 보고서", source=source, summary=summ, scores=scores, ids=ids[rank].tolist() if show_ids else None, hist=hist, items=out, domains=dom,
-                options=options, T=t), dict(S=S.astype(int), total=total.astype(int), ids=ids.tolist(), dtot={d: v.astype(int).tolist() for d, v in dtot.items()}, dk={d["name"]: d["k"] for d in dom})
+    res = dict(title=title or "문항분석 보고서", source=source, summary=summ, scores=scores, ids=ids[rank].tolist() if show_ids else None, hist=hist, items=out, domains=dom,
+               options=options, T=t)
+    det = dict(S=S.astype(int), total=total.astype(int), ids=ids.tolist(), dtot={d: v.astype(int).tolist() for d, v in dtot.items()}, dk={d["name"]: d["k"] for d in dom})
+    if irt_mode:
+        import irt
+        res["irt"], det["irt"] = irt.analyze(S, out, irt_mode)
+    return res, det
 
 
 MINN = 5      # 오답자(또는 정답자)가 이보다 적으면 변별도로 판정하지 않는다

@@ -119,6 +119,9 @@ def result_xlsx(res, det):
     for r, (a, t, row) in enumerate(zip(det["ids"], det["total"].tolist(), det["S"].tolist()), 1):
         ws.write(r, 0, a); ws.write_row(r, 1, [t] + row)
 
+    if (res.get("irt") or {}).get("on"):
+        _irt_sheets(wb, res, det, dict(H=H, C=C, L=L, n3=n3, n2=F(num_format="0.00", **b), pc=pc, i0=i0, note=note, gf=gf))
+
     ws = wb.add_worksheet("판정기준"); ws.hide_gridlines(2); ws.set_column(0, 0, 22); ws.set_column(1, 1, 12); ws.set_column(2, 2, 90)
     for c, h in enumerate(("항목", "수준", "기준")):
         ws.write(0, c, h, H)
@@ -128,6 +131,47 @@ def result_xlsx(res, det):
     ws.write(r + 1, 0, "판정은 통계 신호에 따른 분류이며, 최종 판단은 문항 내용 검토와 함께 해야 합니다.", note)
     wb.close()
     return bio.getvalue()
+
+
+def _irt_sheets(wb, res, det, f):
+    D, its = res["irt"], res["items"]; S = D["scales"]; w = lambda ws, r, c, v, k: ws.write(r, c, "-" if v is None else v, f[k])
+
+    ws = wb.add_worksheet("IRT요약"); ws.set_row(0, 34); ws.set_column(0, 0, 22); ws.set_column(1, 8, 12); ws.set_column(9, 10, 70)
+    for c, h in enumerate(["척도", "모형", "분석 문항", "가정 점검", "RMSEA", "CFI", "능력 추정\n신뢰도", "가장 정확한\n능력(θ)", "의존 의심\n문항 쌍", "설명", "제외 문항"]):
+        ws.write(0, c, h, f["H"])
+    for r, s in enumerate(S, 1):
+        ex = ", ".join("%s(%s)" % (its[n - 1]["name"], t) for n, t in s["excluded"]) or "-"
+        w(ws, r, 0, s["name"], "L"); w(ws, r, 1, D["model"], "C"); w(ws, r, 2, s["k"], "i0"); g = s.get("level")
+        ws.write(r, 3, "-" if g is None else ("가정에 맞음", "참고용", "사용 주의")[g], f["C"] if g is None else f["gf"][g])
+        for c, k, q in ((4, "rmsea", "n3"), (5, "cfi", "n3"), (6, "rel", "n3"), (7, "peak", "n2"), (8, "ndep", "i0")):
+            w(ws, r, c, s.get(k), q)
+        w(ws, r, 9, " ".join(s["msg"] if s["ok"] else [s["why"]]), "L"); w(ws, r, 10, ex, "L")
+    r = len(S) + 2; cr = D["crit"]
+    for t in D["notes"] + ["가정에 맞음: RMSEA %.2f 이하이고 CFI %.2f 이상. 사용 주의: RMSEA %.2f 초과이거나 CFI %.2f 미만. 그 사이는 참고용입니다." % (*cr["ok"], *cr["bad"]),
+                           "능력은 응시자 평균을 0, 표준편차를 1로 둔 값입니다. 척도가 다르면 숫자를 서로 비교할 수 없습니다.", "척도 상수 1.7은 곱하지 않았습니다. 무응답과 중복 마킹은 오답으로 계산했습니다."]:
+        ws.write(r, 0, t, f["note"]); r += 1
+
+    ws = wb.add_worksheet("IRT문항"); ws.freeze_panes(1, 3); ws.set_row(0, 34); ws.set_column(0, 0, 22); ws.set_column(1, 7, 11); ws.set_column(8, 8, 44)
+    for c, h in enumerate(["척도", "번호", "문항", "정답률", "변별도(a)", "a 표준오차", "난이도(b)", "b 표준오차", "비고"]):
+        ws.write(0, c, h, f["H"])
+    r = 1
+    for s in S:
+        ex = {n: t for n, t in s["excluded"]}; it = {i["no"]: i for i in s.get("items", [])}
+        for n in sorted(list(ex) + list(it)):
+            i = it.get(n, {}); w(ws, r, 0, s["name"], "L"); w(ws, r, 1, n, "C"); w(ws, r, 2, its[n - 1]["name"], "C"); w(ws, r, 3, its[n - 1]["p"], "pc")
+            for c, k in enumerate(("a", "sa", "b", "sb"), 4):
+                w(ws, r, c, i.get(k), "n3")
+            w(ws, r, 8, "제외: " + ex[n] if n in ex else ", ".join(i["notes"]), "L"); r += 1
+    ws.autofilter(0, 0, max(1, r - 1), 8)
+
+    ws = wb.add_worksheet("IRT능력"); ws.freeze_panes(1, 2); ws.set_row(0, 34); ws.set_column(0, 0, 16); ws.set_column(1, 1 + 2 * len(S), 13)
+    for c, h in enumerate(["응시자", "총점\n(원점수)"] + [S[k]["name"] + t for k in det["irt"] for t in ("\n능력(θ)", "\n표준오차")]):
+        ws.write(0, c, h, f["H"])
+    cols = [v.tolist() for k in det["irt"] for v in det["irt"][k]]
+    for r, (a, t) in enumerate(zip(det["ids"], det["total"].tolist()), 1):
+        ws.write(r, 0, a, f["C"]); ws.write(r, 1, t, f["i0"])
+        for c, v in enumerate(cols, 2):
+            ws.write(r, c, v[r - 1], f["n3"])
 
 
 def criteria(res):
