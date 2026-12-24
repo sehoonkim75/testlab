@@ -47,6 +47,8 @@ svg text{font-family:inherit;fill:var(--sub)}
 .map button:hover,.map button:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
 .map h3{grid-column:1/-1;font-size:14px;margin:10px 0 0;color:var(--sub)}
 .irt2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px}#report .irt2 .ph{margin:0 0 8px;display:block}
+.icc{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin-bottom:12px}.icc figure{margin:0;background:var(--soft);border-radius:12px;padding:8px 8px 4px;cursor:pointer;break-inside:avoid}.icc figure:hover{outline:2px solid var(--navy)}
+.icc figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:0 4px 2px;font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}.icc b{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis}.icc .mis{background:#fdeff3}.icc .mis b{color:var(--ct)}.only figure:not(.mis){display:none}
 .tw{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
 th{white-space:nowrap;font-weight:700;color:var(--sub);text-align:right;border-bottom:2px solid #d5dbea;padding:7px 8px;vertical-align:bottom;line-height:1.35}
@@ -81,6 +83,7 @@ td.k{font-weight:700;color:#2350c8;background:#e8eefe}
 body{font-size:10pt}.standalone #report{max-width:none;padding:0}.flt,.printbtn,.tip{display:none!important}
 #report h2{margin-top:22px;font-size:14pt;break-after:avoid}.ic{width:26px;height:26px}.panel{padding:10px 14px}.dg h3{break-after:avoid;font-size:12pt;margin:14px 0 6px}.steps{grid-template-columns:1fr 1fr;gap:7px}.steps li{font-size:8.8pt;padding:8px 11px}.verdict .big{font-size:15pt}.trk{margin:18px 0 10px}.sum{grid-template-columns:120px minmax(0,1fr);gap:22px;margin-bottom:8px}.ds{margin:8px 0 4px;gap:5px 12px}#report .lead{break-after:avoid}.pb{break-before:page;margin-top:0!important}
 .two{grid-template-columns:3fr 2fr;gap:20px}.cards{display:block}.card{margin-bottom:8px;padding:8px 14px}.card header b{font-size:11pt}.card .in{grid-template-columns:minmax(0,1fr) 190px;margin-top:4px}.card td,.card th{padding:2px 5px}.card ul{margin-top:3px;font-size:9pt}.card svg{max-height:112px}
+.icc{grid-template-columns:repeat(6,1fr);gap:4px}.icc figure{padding:4px 4px 0;border-radius:7px}.icc figcaption{font-size:6.6pt;padding:0 2px}.icc b{font-size:8pt}
 .verdict,.stats,.map,.nb{break-inside:avoid}#report .ph{margin-top:12px;break-after:avoid}.fit svg{max-height:54mm}.verdict{margin-top:12px;padding:14px 20px}.stats{margin-top:8px;grid-template-columns:repeat(5,1fr);gap:7px}.stats div{padding:8px 10px}.stats b{font-size:13pt}.stats em{font-size:7.6pt}.sum{break-inside:avoid}
 table{font-size:8.6pt}td,th{padding:3.5px 5px}thead{display:table-header-group}tr{break-inside:avoid}.tw{overflow:visible}
 .map{grid-template-columns:repeat(15,1fr);gap:3px}.map button{padding:2px 0}.map button b{font-size:9pt}.map button small{font-size:7.5pt}}

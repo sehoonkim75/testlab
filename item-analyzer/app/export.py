@@ -136,23 +136,23 @@ def result_xlsx(res, det):
 def _irt_sheets(wb, res, det, f):
     D, its = res["irt"], res["items"]; S = D["scales"]; w = lambda ws, r, c, v, k: ws.write(r, c, "-" if v is None else v, f[k])
 
-    ws = wb.add_worksheet("IRT요약"); ws.set_row(0, 34); ws.set_column(0, 0, 22); ws.set_column(1, 8, 12); ws.set_column(9, 10, 70)
-    for c, h in enumerate(["척도", "모형", "분석 문항", "가정 점검", "RMSEA", "CFI", "능력 추정\n신뢰도", "가장 정확한\n능력(θ)", "의존 의심\n문항 쌍", "설명", "제외 문항"]):
+    ws = wb.add_worksheet("IRT요약"); ws.set_row(0, 34); ws.set_column(0, 0, 22); ws.set_column(1, 9, 12); ws.set_column(10, 11, 70)
+    for c, h in enumerate(["척도", "모형", "분석 문항", "가정 점검", "RMSEA", "CFI", "능력 추정\n신뢰도", "가장 정확한\n능력(θ)", "의존 의심\n문항 쌍", "모형과\n어긋난 문항", "설명", "제외 문항"]):
         ws.write(0, c, h, f["H"])
     for r, s in enumerate(S, 1):
         ex = ", ".join("%s(%s)" % (its[n - 1]["name"], t) for n, t in s["excluded"]) or "-"
         w(ws, r, 0, s["name"], "L"); w(ws, r, 1, D["model"], "C"); w(ws, r, 2, s["k"], "i0"); g = s.get("level")
         ws.write(r, 3, "-" if g is None else ("가정에 맞음", "참고용", "사용 주의")[g], f["C"] if g is None else f["gf"][g])
-        for c, k, q in ((4, "rmsea", "n3"), (5, "cfi", "n3"), (6, "rel", "n3"), (7, "peak", "n2"), (8, "ndep", "i0")):
+        for c, k, q in ((4, "rmsea", "n3"), (5, "cfi", "n3"), (6, "rel", "n3"), (7, "peak", "n2"), (8, "ndep", "i0"), (9, "nmis", "i0")):
             w(ws, r, c, s.get(k), q)
-        w(ws, r, 9, " ".join(s["msg"] if s["ok"] else [s["why"]]), "L"); w(ws, r, 10, ex, "L")
+        w(ws, r, 10, " ".join(s["msg"] if s["ok"] else [s["why"]]), "L"); w(ws, r, 11, ex, "L")
     r = len(S) + 2; cr = D["crit"]
     for t in D["notes"] + ["가정에 맞음: RMSEA %.2f 이하이고 CFI %.2f 이상. 사용 주의: RMSEA %.2f 초과이거나 CFI %.2f 미만. 그 사이는 참고용입니다." % (*cr["ok"], *cr["bad"]),
                            "능력은 응시자 평균을 0, 표준편차를 1로 둔 값입니다. 척도가 다르면 숫자를 서로 비교할 수 없습니다.", "척도 상수 1.7은 곱하지 않았습니다. 무응답과 중복 마킹은 오답으로 계산했습니다."]:
         ws.write(r, 0, t, f["note"]); r += 1
 
-    ws = wb.add_worksheet("IRT문항"); ws.freeze_panes(1, 3); ws.set_row(0, 34); ws.set_column(0, 0, 22); ws.set_column(1, 7, 11); ws.set_column(8, 8, 44)
-    for c, h in enumerate(["척도", "번호", "문항", "정답률", "변별도(a)", "a 표준오차", "난이도(b)", "b 표준오차", "비고"]):
+    ws = wb.add_worksheet("IRT문항"); ws.freeze_panes(1, 3); ws.set_row(0, 34); ws.set_column(0, 0, 22); ws.set_column(1, 11, 11); ws.set_column(12, 12, 50)
+    for c, h in enumerate(["척도", "번호", "문항", "정답률", "변별도(a)", "a 표준오차", "난이도(b)", "b 표준오차", "S-X²", "자유도", "p", "어긋난 크기", "비고"]):
         ws.write(0, c, h, f["H"])
     r = 1
     for s in S:
@@ -161,8 +161,11 @@ def _irt_sheets(wb, res, det, f):
             i = it.get(n, {}); w(ws, r, 0, s["name"], "L"); w(ws, r, 1, n, "C"); w(ws, r, 2, its[n - 1]["name"], "C"); w(ws, r, 3, its[n - 1]["p"], "pc")
             for c, k in enumerate(("a", "sa", "b", "sb"), 4):
                 w(ws, r, c, i.get(k), "n3")
-            w(ws, r, 8, "제외: " + ex[n] if n in ex else ", ".join(i["notes"]), "L"); r += 1
-    ws.autofilter(0, 0, max(1, r - 1), 8)
+            for c, (k, q) in enumerate((("sx", "n2"), ("df", "i0"), ("px", "n3"), ("gap", "n3")), 8):
+                w(ws, r, c, i.get(k), q)
+            w(ws, r, 12, "제외: " + ex[n] if n in ex else ", ".join(i["notes"]), "L"); r += 1
+    ws.autofilter(0, 0, max(1, r - 1), 12)
+    _irt_curve(wb, res, f)
 
     ws = wb.add_worksheet("IRT능력"); ws.freeze_panes(1, 2); ws.set_row(0, 34); ws.set_column(0, 0, 16); ws.set_column(1, 1 + 2 * len(S), 13)
     for c, h in enumerate(["응시자", "총점\n(원점수)"] + [S[k]["name"] + t for k in det["irt"] for t in ("\n능력(θ)", "\n표준오차")]):
@@ -172,6 +175,48 @@ def _irt_sheets(wb, res, det, f):
         ws.write(r, 0, a, f["C"]); ws.write(r, 1, t, f["i0"])
         for c, v in enumerate(cols, 2):
             ws.write(r, c, v[r - 1], f["n3"])
+
+
+def _irt_curve(wb, res, f):
+    """문항을 고르면 문항반응곡선이 바뀌는 시트. 수식의 계산값도 함께 넣어 미리보기에서도 그래프가 보인다"""
+    import irt
+    D, its = res["irt"], res["items"]; ws = wb.add_worksheet("IRT곡선"); ws.hide_gridlines(2); ws.set_column(0, 0, 12); ws.set_column(1, 1, 26); ws.set_column(2, 10, 9)
+    A = [(s, i) for s in D["scales"] if s["ok"] for i in s["items"]]; G = len(A[0][0]["group"]); n = len(A); T = 60      # T: 자료 표가 시작하는 행
+    key = lambda s, i: "%s / %s" % (s["name"], its[i["no"] - 1]["name"])
+    S = D["scales"]; cand = [k for k, (s, i) in enumerate(A) if s is S[D["first"]]]; k0 = next((k for k in cand if A[k][1]["mis"]), cand[0]); s0, i0 = A[k0]
+    pick = wb.add_format(dict(font_name="맑은 고딕", font_size=12, bold=True, bg_color="#FFF6D6", border=1, border_color="#D9B84A"))
+    ws.write(0, 0, "문항 선택", f["H"]); ws.write(0, 1, key(s0, i0), pick); ws.data_validation(0, 1, 0, 1, dict(validate="list", source="=$A$%d:$A$%d" % (T + 1, T + n)))
+    ws.write(0, 3, "노란 칸을 눌러 문항을 고르면 그래프가 바뀝니다. 선은 모형, 점은 능력 집단별 실제 정답률입니다.", f["note"])
+    hd = ["척도 / 문항", "비고", "변별도(a)", "난이도(b)"] + ["능력%d" % (k + 1) for k in range(G)] + ["정답률%d" % (k + 1) for k in range(G)]
+    ws.write(T - 2, 0, "그래프에 쓰는 자료입니다. 지우지 마세요.", f["note"])
+    for c, h in enumerate(hd):
+        ws.write(T - 1, c, h, f["H"])
+    for r, (s, i) in enumerate(A, T):
+        ws.write_string(r, 0, key(s, i), f["C"]); ws.write(r, 1, ", ".join(i["notes"]), f["L"])
+        for c, v in enumerate([i["a"], i["b"]] + s["group"] + i["obs"], 2):
+            ws.write(r, c, v, f["n3"])
+    ix = lambda c: "INDEX($%s$%d:$%s$%d,$B$2)" % (c, T + 1, c, T + n)
+    from xlsxwriter.utility import xl_col_to_name as nm
+    ws.write(1, 0, "자료 순서", f["H"]); ws.write_formula(1, 1, "=MATCH($B$1,$A$%d:$A$%d,0)" % (T + 1, T + n), f["i0"], k0 + 1)
+    for r, (h, c, v) in enumerate((("변별도(a)", "C", i0["a"]), ("난이도(b)", "D", i0["b"])), 2):
+        ws.write(r, 0, h, f["H"]); ws.write_formula(r, 1, "=" + ix(c), f["n3"], v)
+    ws.write(4, 0, "비고", f["H"]); ws.write_formula(4, 1, '=%s&""' % ix("B"), f["L"], ", ".join(i0["notes"]))
+    for c, h in enumerate(("능력(θ)", "모형")):
+        ws.write(6, c, h, f["H"])
+    for r, g in enumerate(D["grid"], 7):
+        ws.write(r, 0, g, f["n2"]); ws.write_formula(r, 1, "=1/(1+EXP(-$B$3*(A%d-$B$4)))" % (r + 1), f["pc"], float(irt.prob([i0["a"]], [i0["b"]], g)[0, 0]))
+    e = 7 + len(D["grid"])
+    for c, h in enumerate(("집단 능력", "실제 정답률")):
+        ws.write(6, 13 + c, h, f["H"])
+    ws.set_column(13, 14, 11)
+    for k in range(G):
+        ws.write_formula(7 + k, 13, "=" + ix(nm(4 + k)), f["n2"], s0["group"][k]); ws.write_formula(7 + k, 14, "=" + ix(nm(4 + G + k)), f["pc"], i0["obs"][k])
+    ch = wb.add_chart({"type": "scatter", "subtype": "smooth_with_markers"}); q = "IRT곡선"
+    ch.add_series(dict(name="모형", categories=[q, 7, 0, e - 1, 0], values=[q, 7, 1, e - 1, 1], line=dict(color="#3B6CF6", width=2.75), marker=dict(type="none")))
+    ch.add_series(dict(name="실제 정답률", categories=[q, 7, 13, 6 + G, 13], values=[q, 7, 14, 6 + G, 14], line=dict(none=True), marker=dict(type="circle", size=8, fill=dict(color="#1B2340"), border=dict(color="#1B2340"))))
+    ch.set_title(dict(name="='IRT곡선'!$B$1", data_labels={}, name_font=dict(size=13))); ch.set_legend(dict(position="bottom")); ch.set_size(dict(width=640, height=420))
+    ch.set_x_axis(dict(name="능력(θ)", min=-4, max=4, major_unit=1, crossing=-4, num_format="0", major_gridlines=dict(visible=False))); ch.set_y_axis(dict(name="정답률", min=0, max=1, major_unit=.25, crossing=-4, num_format="0%", major_gridlines=dict(visible=True, line=dict(color="#E1E5EA"))))
+    ws.insert_chart(2, 3, ch); ws.freeze_panes(1, 0); ws.set_landscape(); ws.print_area(0, 0, T - 12, 14); ws.fit_to_pages(1, 1)
 
 
 def criteria(res):

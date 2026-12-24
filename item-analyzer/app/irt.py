@@ -4,6 +4,7 @@
 추정은 주변최대우도(MML-EM)이며 능력 분포는 평균 0, 표준편차 1인 정규분포로 둔다.
 모형은 P(θ) = 1 / (1 + exp(-a(θ - b)))이고 척도 상수 1.7은 곱하지 않는다.
 """
+import math
 import numpy as np
 
 N_MIN, N_2PL = 100, 500          # 자동 실행 최소 인원, 2PL 최소 인원
@@ -15,6 +16,8 @@ WT = np.exp(-TH * TH / 2); WT /= WT.sum()
 GRID = np.linspace(-4, 4, 41)
 FIT_OK, FIT_BAD = (.05, .90), (.08, .80)      # (RMSEA, CFI) 적합 / 부적합 경계
 A_LOW, B_FAR, SE_HIGH, Q3_CUT = .35, 3.0, .5, .20
+P_MIS, D_MIS = .01, .03           # 문항이 모형과 어긋난다고 볼 S-X²의 p값과 어긋난 크기
+MIS = "모형과 어긋남"
 
 
 def prob(a, b, th):
@@ -128,6 +131,46 @@ def q3(X, f):
     return [(int(i[q]), int(j[q]), float(v[q])) for q in k]
 
 
+def chi2_sf(x, df):
+    """카이제곱 분포의 오른쪽 꼬리 확률 (자유도는 양의 정수)"""
+    if x <= 0:
+        return 1.0
+    h = x / 2; o = df % 2      # 짝수: k = 0, 1, … / 홀수: k = 0.5, 1.5, … (모두 df/2 - 1까지)
+    t = sum(math.exp(-h + v * math.log(h) - math.lgamma(v + 1)) for v in np.arange(o / 2, df / 2 - .5))
+    return min(1.0, t + (math.erfc(math.sqrt(h)) if o else 0))
+
+
+def item_fit(X, f):
+    """문항별 적합도 S-X² (Orlando & Thissen): 총점이 같은 응시자끼리 실제 정답률과 모형의 기대 정답률을 비교한다.
+
+    문항마다 (S-X², 자유도, p, 어긋난 크기)를 돌려준다. 어긋난 크기는 두 정답률 차이의 제곱평균제곱근에서 표집오차만큼을 뺀 값이다."""
+    X = np.asarray(X); N, K = X.shape; P = prob(f["a"], f["b"], TH); tot = X.sum(1).astype(int); n = np.bincount(tot, minlength=K + 1)
+
+    def score(P):                                   # 능력별 총점 분포 (Lord-Wingersky)
+        L = np.ones((len(TH), 1))
+        for j in range(P.shape[1]):
+            p = P[:, j:j + 1]; L = np.hstack([L * (1 - p), np.zeros((len(TH), 1))]) + np.hstack([np.zeros((len(TH), 1)), L * p])
+        return L
+    den = WT @ score(P); out = []
+    for i in range(K):
+        E = (WT * P[:, i]) @ score(np.delete(P, i, 1))[:, :K - 1] / den[1:K]; m = n[1:K].astype(float); O = np.bincount(tot, X[:, i], K + 1)[1:K]
+        c = [[a, b, e * a] for a, b, e in zip(m, O, E)]
+        for end in (0, -1):                         # 기대 정답자나 오답자가 1명 미만인 끝쪽 점수대는 옆과 합친다
+            while len(c) > 1 and min(c[end][2], c[end][0] - c[end][2]) < 1:
+                q = c.pop(end); c[end] = [u + v for u, v in zip(c[end], q)]
+        k = 1
+        while k < len(c):                           # 가운데에 남은 작은 칸도 합친다
+            if min(c[k][2], c[k][0] - c[k][2]) < 1:
+                q = c.pop(k); c[k - 1] = [u + v for u, v in zip(c[k - 1], q)]
+            else:
+                k += 1
+        m, O, E = np.array(c).T; e = E / m; d = O / m - e; v = e * (1 - e) / m; df = len(c) - 2
+        if df < 1:
+            out.append((None, None, None, None)); continue
+        x = float((d * d / v).sum()); out.append((x, df, chi2_sf(x, df), float(np.sqrt(max(0, (m * (d * d - v)).sum() / m.sum())))))
+    return out
+
+
 def _r(x, d=4):
     return None if x is None or not np.isfinite(x) else round(float(x), d)
 
@@ -145,7 +188,7 @@ def _scale(name, S, idx, items, model):
             keep.append(j)
     if len(keep) < K_MIN:
         return dict(name=name, k=len(keep), ok=False, excluded=out, why="분석할 수 있는 문항이 %d개뿐입니다. 한 척도에 %d문항 이상이 필요합니다." % (len(keep), K_MIN)), None
-    X = S[:, keep]; f = fit(X, model); a, b, th = f["a"], f["b"], f["theta"]; rmsea, cfi = fit_index(X, f); dep = q3(X, f)
+    X = S[:, keep]; f = fit(X, model); a, b, th = f["a"], f["b"], f["theta"]; rmsea, cfi = fit_index(X, f); dep = q3(X, f); fx = item_fit(X, f)
     P = prob(a, b, GRID); info = (a * a * P * (1 - P)).sum(1)
     lv = None if rmsea is None else 0 if rmsea <= FIT_OK[0] and cfi >= FIT_OK[1] else 2 if rmsea > FIT_BAD[0] or cfi < FIT_BAD[1] else 1
     msg = []
@@ -161,18 +204,19 @@ def _scale(name, S, idx, items, model):
     o = np.argsort(th, kind="stable"); gr = [g for g in np.array_split(o, 10 if N >= 200 else 5) if len(g)]
     rows = []
     for k, j in enumerate(keep):
-        nt = (["변별도 낮음"] if a[k] < A_LOW else []) + (["난이도가 능력 범위 밖"] if abs(b[k]) > B_FAR else []) + (["난이도 추정 불안정"] if not f["sb"][k] <= SE_HIGH else [])
-        rows.append(dict(no=j + 1, name=items[j]["name"], a=_r(a[k]), sa=_r(f["sa"][k]), b=_r(b[k]), sb=_r(f["sb"][k]), p=_r(X[:, k].mean()), notes=nt, obs=[_r(X[g, k].mean(), 3) for g in gr]))
+        q = fx[k]; mis = q[2] is not None and q[2] < P_MIS and q[3] >= D_MIS
+        nt = ([MIS] if mis else []) + (["변별도 낮음"] if a[k] < A_LOW else []) + (["난이도가 능력 범위 밖"] if abs(b[k]) > B_FAR else []) + (["난이도 추정 불안정"] if not f["sb"][k] <= SE_HIGH else [])
+        rows.append(dict(no=j + 1, name=items[j]["name"], a=_r(a[k]), sa=_r(f["sa"][k]), b=_r(b[k]), sb=_r(f["sb"][k]), p=_r(X[:, k].mean()), notes=nt, sx=_r(q[0], 2), df=q[1], px=_r(q[2]), gap=_r(q[3]), mis=mis, obs=[_r(X[g, k].mean(), 3) for g in gr]))
     h = np.histogram(th.clip(-3.999, 3.999), bins=np.linspace(-4, 4, 17))[0]
     return dict(name=name, ok=True, k=len(keep), model=model, level=lv, rmsea=_r(rmsea), cfi=_r(cfi), msg=[m for m in msg if m], excluded=out, items=rows,
                 rel=_r(f["rel"]), ll=_r(f["ll"], 2), iter=f["iter"], converged=f["converged"], group=[_r(th[g].mean(), 3) for g in gr], info=[_r(v) for v in info],
-                hist=h.tolist(), peak=_r(GRID[int(np.argmax(info))], 1), dep=[[keep[i] + 1, keep[j] + 1, _r(v, 3)] for i, j, v in dep[:10]], ndep=len(dep)), (th, f["se"])
+                hist=h.tolist(), nmis=sum(r["mis"] for r in rows), peak=_r(GRID[int(np.argmax(info))], 1), dep=[[keep[i] + 1, keep[j] + 1, _r(v, 3)] for i, j, v in dep[:10]], ndep=len(dep)), (th, f["se"])
 
 
 def analyze(S, items, mode="auto"):
     """S: 채점 행렬(0/1). 결과 요약(dict)과 척도별 (능력, 표준오차)를 돌려준다"""
     S = np.asarray(S); N, K = S.shape; res = dict(on=False, mode=mode, why="", notes=[], grid=[_r(v, 1) for v in GRID], scales=[],
-                                                crit=dict(ok=FIT_OK, bad=FIT_BAD, a=A_LOW, b=B_FAR, se=SE_HIGH))
+                                                crit=dict(ok=FIT_OK, bad=FIT_BAD, a=A_LOW, b=B_FAR, se=SE_HIGH, px=P_MIS, gap=D_MIS))
     if mode == "off":
         res["why"] = "설정에서 IRT 분석을 사용하지 않도록 했습니다."; return res, {}
     if mode == "auto" and N < N_MIN:

@@ -12,6 +12,10 @@ MIRT = {"1PL": [(1.057, 1.178, .052, .114), (1.057, -.542, .052, .099), (1.057, 
                 (.949, .154, .134, .104), (1.284, .472, .171, .093), (1.034, -.379, .142, .104), (1.316, -.5, .172, .094), (.552, .43, .102, .174)]}
 MIRT_FIT = {"1PL": (-3731.639, .037699, .958612), "2PL": (-3707.637, 0, 1)}
 
+# 문항별 S-X² (값, 자유도, p)
+MIRT_ITEM = {"1PL": [(4.582, 6, 0.5984), (11.246, 7, 0.1282), (14.935, 7, 0.0368), (15.88, 7, 0.0262), (3.119, 7, 0.8738), (4.421, 7, 0.7302), (22.293, 7, 0.0023), (12.608, 7, 0.0823), (8.482, 7, 0.292), (27.511, 7, 0.0003)],
+             "2PL": [(4.023, 6, 0.6735), (12.047, 7, 0.099), (3.305, 6, 0.7697), (5.569, 7, 0.5909), (2.474, 7, 0.9291), (3.812, 7, 0.8011), (20.742, 6, 0.002), (12.805, 7, 0.077), (5.865, 7, 0.5556), (4.306, 7, 0.7439)]}
+
 
 def ref():
     g = np.random.default_rng(11); a = np.exp(g.normal(0, .35, 10)); b = g.normal(-.3, 1, 10)
@@ -38,6 +42,17 @@ class Mirt(unittest.TestCase):
             self.assertAlmostEqual(r[0], rmsea, places=3); self.assertAlmostEqual(r[1], cfi, places=3)
 
 
+    def test_item_fit(self):
+        X = ref()
+        for m in ("1PL", "2PL"):
+            for g, w in zip(irt.item_fit(X, irt.fit(X, m, tol=1e-6)), MIRT_ITEM[m]):
+                self.assertEqual(g[1], w[1]); self.assertAlmostEqual(g[0], w[0], delta=.03); self.assertAlmostEqual(g[2], w[2], delta=.002)
+
+    def test_chi2_tail(self):
+        for x, d in ((3.841459, 1), (5.991465, 2), (7.814728, 3), (18.307038, 10), (37.652484, 25)):
+            self.assertAlmostEqual(irt.chi2_sf(x, d), .05, places=5)
+
+
 class Rules(unittest.TestCase):
     def test_recovers_true_values(self):
         X, a, b, t = sim(3000, 40); f = irt.fit(X, "2PL")
@@ -57,6 +72,12 @@ class Rules(unittest.TestCase):
     def test_dependent_pair_is_found(self):
         X = sim(1500, 20)[0]; X[:, 5] = np.where(np.random.default_rng(3).random(1500) < .7, X[:, 4], X[:, 5])
         s = irt.analyze(X, items(20))[0]["scales"][0]; self.assertEqual(s["dep"][0][:2], [5, 6])
+
+    def test_misfit_item_is_flagged(self):
+        self.assertLessEqual(sum(irt.analyze(sim(1500, 30, seed=k)[0], items(30))[0]["scales"][0]["nmis"] for k in range(6)), 6)      # 정상 문항 180개 중 오표시
+        X, _, _, t = sim(1500, 30)
+        X[:, 9] = np.random.default_rng(4).random(1500) < np.where(t[:, 0] > .8, .8, .25)      # 계단처럼 뛰는 문항
+        s = irt.analyze(X, items(30))[0]["scales"][0]; i = s["items"][9]; self.assertTrue(i["mis"]); self.assertIn(irt.MIS, i["notes"])
 
     def test_unusable_items_are_excluded(self):
         X = sim(600, 20)[0]; X[:, 0] = 1; X[:, 1] = 0; X[:, 2] = 1 - X[:, 2]
@@ -78,8 +99,9 @@ class Engine(unittest.TestCase):
         a, da = e.analyze(d, it, ["1", "2", "3"]); b, db = e.analyze(d, it, ["1", "2", "3"], irt_mode="auto")
         self.assertNotIn("irt", a); r = b.pop("irt"); self.assertEqual(a, b); b["irt"] = r
         w = openpyxl.load_workbook(io.BytesIO(export.result_xlsx(b, db))); self.assertEqual(w["IRT능력"].max_row, 301); self.assertEqual(w["IRT문항"].max_row, 49)
+        c = w["IRT곡선"]; self.assertEqual(len(c._charts), 1); self.assertIn(c["B1"].value, [c.cell(61 + k, 1).value for k in range(48)])
         self.assertNotIn("IRT요약", openpyxl.load_workbook(io.BytesIO(export.result_xlsx(a, da))).sheetnames)
-        h = export.report_html(b).decode("utf-8"); self.assertIn('"irt"', h); self.assertNotIn("응시299", h)
+        h = export.report_html(b).decode("utf-8"); self.assertIn('"irt"', h); self.assertNotIn("응시299", h); self.assertIn("문항반응곡선", h)
 
 
 if __name__ == "__main__":

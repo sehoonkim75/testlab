@@ -8,7 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 import tkinter.font as tkfont
 import engine, export, irt
 
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 LOGDIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "ItemAnalyzer")
 INK, SUB, LINE, SOFT, NAVY, KEY = "#1b2340", "#5a6482", "#e6e9f3", "#f6f7fc", "#1b2340", "#3b6cf6"
 GN = ("양호", "주의", "검토")
@@ -272,7 +272,7 @@ class App(tk.Tk):
             ("선지 분석", "선지마다 선택률, 총점과의 상관, 점수 4개 집단별 선택률을 구합니다. 오답이 제 역할을 하는지, 정답표에 오류가 없는지 살펴봅니다."),
             ("문항 판정", "지표를 기준값과 비교해 양호, 주의, 검토로 나눕니다. 하나라도 검토 기준에 걸리면 검토입니다."),
             ("문항반응이론(IRT)", "응시자 능력과 문항 난이도를 같은 척도에 놓고 추정합니다. 응시자가 %d명 이상이면 1PL, %d명 이상이면 2PL을 씁니다. 문항 판정은 바꾸지 않습니다." % (irt.N_MIN, irt.N_2PL)),
-            ("IRT 가정 점검", "문항들이 하나의 능력을 재는지 적합도(RMSEA %.2f 이하, CFI %.2f 이상)로 확인합니다. 맞지 않으면 결과보다 경고를 먼저 보여주고, 영역이 있으면 영역별로도 계산합니다." % irt.FIT_OK)]) + P(30)
+            ("IRT 가정 점검", "문항들이 하나의 능력을 재는지 적합도(RMSEA %.2f 이하, CFI %.2f 이상)로 확인합니다. 맞지 않으면 결과보다 경고를 먼저 보여주고, 영역이 있으면 영역별로도 계산합니다. 문항마다 실제 정답률을 문항반응곡선에 겹쳐 어긋난 문항을 표시합니다." % irt.FIT_OK)]) + P(30)
         self.tx(c, x, y, "판정 기준 (기본값)", 18, True); self.tx(c, x + P(170), y + P(4), "파일을 연 뒤 설정 화면에서 바꿀 수 있습니다.", 13, fill=SUB); y += P(36)
         for g, t, d in ((2, "변별도", "%.2f 미만, 또는 음수" % D["r_low"]), (2, "정답률", "%s 미만" % pc(D["p_low"], 0)), (2, "정답 점검", "상위집단이 정답보다 오답을 더 많이 고르거나, 오답의 총점 상관이 정답보다 높고 우연 수준(1.645/√응시자 수)을 넘음"),
                         (1, "변별도", "%.2f 이상 %.2f 미만" % (D["r_low"], D["r_warn"])), (1, "정답률", "%s 이상 %s 미만, 또는 %s 초과" % (pc(D["p_low"], 0), pc(D["p_warn"], 0), pc(D["p_high"], 0))),
@@ -565,6 +565,7 @@ class App(tk.Tk):
         def go(e):
             a, b = c.yview()
             if (a, b) != (0.0, 1.0):
+                self.tip.place_forget()
                 c.yview_scroll((-1 if (e.delta > 0 or e.num == 4) else 1) * 3, "units")
         for s in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             c.bind(s, go)
@@ -901,7 +902,20 @@ class App(tk.Tk):
                 c.create_line(*[z for q in p for z in q], fill=f, width=P(3 if o["key"] else 2), dash=dd)
             for u, z in p:
                 rr = P(4 if o["key"] else 2.5); c.create_oval(u - rr, z - rr, u + rr, z + rr, fill=f, outline="white")
+        y = b + P(60); q = self.item_scale(self.sel)
+        if q:
+            s, j = q; self.tx(c, L, y, "문항반응곡선 (IRT)", 17, True); y += P(28)
+            d = self.tx(c, L, y, ("실제 정답률이 모형 곡선과 어긋납니다. 빨간 선이 차이입니다. " if j["mis"] else "") + "선은 %s 모형, 점은 능력 집단별 실제 정답률입니다. %s 척도로 계산했습니다." % (self.res["irt"]["model"], s["name"]), 13, fill=SUB, width=R - L); y = c.bbox(d)[3] + P(12)
+            self.i_icc(c, s, j, L, y, min(R - L, P(660)), P(280)); b = y + P(260)
         c.config(scrollregion=(0, 0, c.winfo_width(), b + P(50)))
+
+    def item_scale(self, no):
+        """문항이 들어 있는 대표 척도와 그 문항의 IRT 결과. 전체 척도를 쓰기 어려우면 영역 척도에서 찾는다"""
+        D = self.res.get("irt") or {}
+        if not D.get("on"):
+            return None
+        S = D["scales"]
+        return next(((s, i) for s in (S[1:] if D["first"] else S[:1]) if s["ok"] for i in s["items"] if i["no"] == no), None)
 
     # ------------------------------------------------------------ IRT
     def v_irt(self):
@@ -963,7 +977,7 @@ class App(tk.Tk):
             b = self.tx(c, L, y, "계산에서 뺀 문항: " + ", ".join("%s %s" % (z, "·".join(v)) for z, v in w.items()), 13, fill=SUB, width=R - L); y = c.bbox(b)[3] + P(3)
         if not s["ok"]:
             return c.config(scrollregion=(0, 0, c.winfo_width(), max(y, c.winfo_height())))
-        y += P(14); st = [("RMSEA (%.2f 이하 권장)" % irt.FIT_OK[0], nf(s["rmsea"], 3)), ("CFI (%.2f 이상 권장)" % irt.FIT_OK[1], nf(s["cfi"], 3)), ("능력 추정 신뢰도", nf(s["rel"], 3)), ("가장 정확한 능력(θ)", nf(s["peak"], 1)), ("의존 의심 문항 쌍", "%d개" % s["ndep"])]
+        y += P(14); st = [("RMSEA (%.2f 이하 권장)" % irt.FIT_OK[0], nf(s["rmsea"], 3)), ("CFI (%.2f 이상 권장)" % irt.FIT_OK[1], nf(s["cfi"], 3)), ("능력 추정 신뢰도", nf(s["rel"], 3)), ("가장 정확한 능력(θ)", nf(s["peak"], 1)), ("의존 의심 문항 쌍", "%d개" % s["ndep"]), ("모형과 어긋난 문항", "%d개" % s["nmis"])]
         cw = (R - L) / len(st)
         for k, (a, v) in enumerate(st):
             c.create_line(L + k * cw, y, L + (k + 1) * cw - P(12), y, fill=LINE); self.tx(c, L + k * cw, y + P(7), a, 12, fill=SUB); self.tx(c, L + k * cw, y + P(24), v, 18, True)
@@ -975,10 +989,13 @@ class App(tk.Tk):
         self.tx(c, L, y, "응시자 능력과 문항 난이도", 17, True); self.tx(c, x2, y, "검사정보함수", 17, True); y += P(26)
         self.tx(c, L, y, "위는 응시자, 아래는 문항입니다. 두 분포가 겹칠수록 수준에 맞는 시험입니다.", 12, fill=SUB, width=w); self.tx(c, x2, y, "높은 곳일수록 그 능력 수준을 정확하게 잽니다.", 12, fill=SUB, width=w); y += P(36)
         self.i_wright(c, s, L, y, w, h); self.i_info(c, D, s, x2, y, w, h); y += h + P(30)
-        two = D["model"] == "2PL"
-        self.tx(c, L, y, "문항 난이도와 " + ("변별도" if two else "정답률"), 17, True); self.tx(c, x2, y, "%s 문항특성곡선" % label(self.res["items"][self.i_sel - 1]), 17, True); y += P(26)
-        self.tx(c, L, y, "점을 누르면 오른쪽에 문항특성곡선이 나옵니다. 주황색은 비고가 있는 문항입니다.", 12, fill=SUB, width=w); self.tx(c, x2, y, "선은 모형, 점은 능력 집단별 실제 정답률입니다. 가까울수록 모형에 잘 맞습니다.", 12, fill=SUB, width=w); y += P(36)
-        self.i_items(c, s, two, L, y, w, h); self.i_icc(c, s, x2, y, w, h); y += h + P(20)
+        two = D["model"] == "2PL"; y0 = y
+        self.tx(c, L, y, "문항 난이도와 " + ("변별도" if two else "정답률"), 17, True); self.tx(c, x2, y, "%s 문항반응곡선" % label(self.res["items"][self.i_sel - 1]), 17, True); y += P(26)
+        self.tx(c, L, y, "점을 누르면 오른쪽에 문항반응곡선이 나옵니다. 주황색은 비고가 있는 문항입니다.", 12, fill=SUB, width=w); self.tx(c, x2, y, "선은 모형, 점은 능력 집단별 실제 정답률입니다. 가까울수록 모형에 잘 맞습니다.", 12, fill=SUB, width=w); y += P(36)
+        self.i_items(c, s, two, L, y, w, h); self.i_icc(c, s, next(i for i in s["items"] if i["no"] == self.i_sel), x2, y, w, h); y += h + P(30)
+        self.tx(c, L, y, "모든 문항의 반응곡선", 17, True); y += P(26)
+        b = self.tx(c, L, y, ("빨간 제목은 실제 정답률이 모형과 어긋난 %d문항입니다. " % s["nmis"] if s["nmis"] else "모형과 뚜렷하게 어긋난 문항은 없습니다. ") + "곡선이 가파를수록 능력을 잘 구분하고, 오른쪽에 있을수록 어렵습니다. 누르면 위에서 크게 볼 수 있습니다.", 12, fill=SUB, width=R - L); y = c.bbox(b)[3] + P(12)
+        y = self.i_grid(c, s, L, y, R - L, y0) + P(20)
         c.config(scrollregion=(0, 0, c.winfo_width(), y))
 
     def i_axis(self, c, x, y, w, h, ticks, lab, left=46):
@@ -1023,14 +1040,41 @@ class App(tk.Tk):
             self.hover(c, tg, "%s\n난이도 %s, 변별도 %s\n정답률 %s" % (label(self.res["items"][i["no"] - 1]), nf(i["b"]), nf(i["a"]), pc(i["p"])) + ("\n" + ", ".join(i["notes"]) if i["notes"] else ""))
             c.tag_bind(tg, "<Button-1>", lambda e, n=i["no"]: self.pick_item(n))
 
-    def i_icc(self, c, s, x, y, w, h):
-        i = next(i for i in s["items"] if i["no"] == self.i_sel); P = self.px
-        l, r, t, b = self.i_axis(c, x, y, w, h, [(k / 4, "%d%%" % (k * 25)) for k in range(5)], "능력(θ)")
-        X = lambda v: l + (min(4, max(-4, v)) + 4) / 8 * (r - l); Y = lambda v: b - v * (b - t)
-        c.create_line([z for k in range(81) for z in (X(k / 10 - 4), Y(float(irt.prob([i["a"]], [i["b"]], k / 10 - 4)[0, 0])))], fill=KEY, width=P(3))
+    def i_grid(self, c, s, x, y, w, back):
+        """모든 문항의 곡선을 작게 늘어놓는다. back: 문항을 눌렀을 때 돌아갈 높이"""
+        P = self.px; n = max(3, int(w // P(165))); g = P(10); cw = (w - g * (n - 1)) / n; ch = P(118)
+
+        def pick(no):
+            self.pick_item(no); r = c.cget("scrollregion").split(); c.yview_moveto(max(0, back - P(10)) / max(1, float(r[3])))
+        for k, i in enumerate(s["items"]):
+            x0, y0 = x + k % n * (cw + g), y + k // n * (ch + g); l, r, t, b = x0 + P(8), x0 + cw - P(8), y0 + P(28), y0 + ch - P(10); tg = "g%d" % i["no"]; on = i["no"] == self.i_sel
+            c.create_rectangle(x0, y0, x0 + cw, y0 + ch, fill="#fdf1f4" if i["mis"] else SOFT, outline=INK if on else "#fdf1f4" if i["mis"] else SOFT, tags=tg)
+            self.tx(c, l, y0 + P(6), label(self.res["items"][i["no"] - 1])[:9], 13, True, TT[2] if i["mis"] else INK, tags=tg); self.tx(c, r, y0 + P(8), "b " + nf(i["b"]), 11, fill=SUB, anchor="ne", tags=tg)
+            for v in (0, .5, 1):
+                c.create_line(l, b - v * (b - t), r, b - v * (b - t), fill="#dfe3ef", tags=tg)
+            self.i_curve(c, s, i, l, r, t, b, 2, 2.5, 25, tg)
+            self.hover(c, tg, "%s\n난이도 %s, 변별도 %s\n정답률 %s" % (label(self.res["items"][i["no"] - 1]), nf(i["b"]), nf(i["a"]), pc(i["p"])) + ("\n" + ", ".join(i["notes"]) if i["notes"] else ""))
+            c.tag_bind(tg, "<Button-1>", lambda e, q=i["no"]: pick(q))
+        return y + ((len(s["items"]) - 1) // n + 1) * (ch + g)
+
+    def i_curve(self, c, s, i, l, r, t, b, lw, dot, n, tg=()):
+        """모형 곡선과 능력 집단별 실제 정답률. 어긋난 문항은 둘 사이를 빨간 선으로 잇는다"""
+        P = self.px; X = lambda v: l + (min(4, max(-4, v)) + 4) / 8 * (r - l); Y = lambda v: b - v * (b - t); th = [8 * k / (n - 1) - 4 for k in range(n)]
+        pr = irt.prob([i["a"]], [i["b"]], th + s["group"])[:, 0].tolist()
+        for g, v, e in zip(s["group"], i["obs"], pr[n:]):
+            if i["mis"]:
+                c.create_line(X(g), Y(v), X(g), Y(e), fill=GC[2], width=P(lw), tags=tg)
+        c.create_line([z for u, v in zip(th, pr) for z in (X(u), Y(v))], fill=KEY, width=P(lw), tags=tg); q = P(dot)
         for k, (g, v) in enumerate(zip(s["group"], i["obs"])):
-            c.create_oval(X(g) - P(5), Y(v) - P(5), X(g) + P(5), Y(v) + P(5), fill="white", outline=INK, width=P(2), tags="o%d" % k); self.hover(c, "o%d" % k, "능력 %s 집단\n실제 정답률 %s" % (nf(g), pc(v)))
-        self.tx(c, l + P(8), t + P(4), "난이도 %s (±%s)\n변별도 %s (±%s)" % (nf(i["b"]), nf(i["sb"]), nf(i["a"]), nf(i["sa"])), 12, fill=SUB)
+            c.create_oval(X(g) - q, Y(v) - q, X(g) + q, Y(v) + q, fill="white", outline=GC[2] if i["mis"] else INK, width=P(1.5 if dot < 4 else 2), tags=tg or "o%d" % k)
+
+    def i_icc(self, c, s, i, x, y, w, h):
+        P = self.px
+        l, r, t, b = self.i_axis(c, x, y, w, h, [(k / 4, "%d%%" % (k * 25)) for k in range(5)], "능력(θ)")
+        self.i_curve(c, s, i, l, r, t, b, 3, 5, 81)
+        for k, (g, v) in enumerate(zip(s["group"], i["obs"])):
+            self.hover(c, "o%d" % k, "능력 %s 집단\n실제 정답률 %s" % (nf(g), pc(v)))
+        self.tx(c, l + P(8), t + P(4), "난이도 %s (±%s)\n변별도 %s (±%s)" % (nf(i["b"]), nf(i["sb"]), nf(i["a"]), nf(i["sa"])) + ("\n" + irt.MIS if i["mis"] else ""), 12, fill=SUB)
 
     # ------------------------------------------------------------ 저장
     def ask_save(self, title, name, ext):
