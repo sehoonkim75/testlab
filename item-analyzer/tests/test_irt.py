@@ -60,7 +60,7 @@ class Rules(unittest.TestCase):
 
     def test_model_follows_sample_size(self):
         run = lambda N, m: irt.analyze(sim(N, 15)[0], items(15), m)[0]
-        for N, m, want in ((99, "auto", None), (100, "auto", "1PL"), (499, "auto", "1PL"), (500, "auto", "2PL"), (499, "2PL", "1PL"), (60, "1PL", "1PL"), (600, "1PL", "1PL"), (600, "off", None)):
+        for N, m, want in ((99, "auto", None), (100, "auto", "1PL"), (499, "auto", "1PL"), (500, "auto", "1PL"), (500, "2PL", "2PL"), (499, "2PL", "1PL"), (60, "1PL", "1PL"), (600, "1PL", "1PL"), (600, "off", None)):
             r = run(N, m); self.assertEqual(r["on"], want is not None, (N, m)); self.assertEqual(r.get("model"), want, (N, m)); self.assertTrue(r["on"] or r["why"])
         self.assertTrue(run(499, "2PL")["notes"]); self.assertTrue(run(60, "1PL")["notes"])
 
@@ -74,10 +74,28 @@ class Rules(unittest.TestCase):
         s = irt.analyze(X, items(20))[0]["scales"][0]; self.assertEqual(s["dep"][0][:2], [5, 6])
 
     def test_misfit_item_is_flagged(self):
-        self.assertLessEqual(sum(irt.analyze(sim(1500, 30, seed=k)[0], items(30))[0]["scales"][0]["nmis"] for k in range(6)), 6)      # 정상 문항 180개 중 오표시
+        self.assertLessEqual(sum(irt.analyze(sim(1500, 30, seed=k)[0], items(30), "2PL")[0]["scales"][0]["nmis"] for k in range(6)), 6)      # 정상 문항 180개 중 오표시
         X, _, _, t = sim(1500, 30)
         X[:, 9] = np.random.default_rng(4).random(1500) < np.where(t[:, 0] > .8, .8, .25)      # 계단처럼 뛰는 문항
-        s = irt.analyze(X, items(30))[0]["scales"][0]; i = s["items"][9]; self.assertTrue(i["mis"]); self.assertIn(irt.MIS, i["notes"])
+        s = irt.analyze(X, items(30), "2PL")[0]["scales"][0]; i = s["items"][9]; self.assertTrue(i["mis"]); self.assertIn(irt.MIS, i["notes"])
+
+    def test_rasch_misfit_direction(self):
+        g = np.random.default_rng(8); a = np.ones(30); a[3], a[7] = .2, 3; X = (g.random((2000, 30)) < irt.prob(a, g.normal(0, .8, 30), g.normal(size=2000))).astype(int)
+        s = irt.analyze(X, items(30))[0]["scales"][0]; lo, hi = s["items"][3], s["items"][7]
+        self.assertTrue(lo["mis"] and not lo["over"]); self.assertIn("변별 낮음", lo["notes"][0]); self.assertTrue(hi["over"] and not hi["mis"]); self.assertEqual(hi["notes"][0], irt.OVER)
+
+    def test_percentile(self):
+        self.assertEqual(e.percentile([10, 20, 20, 30]).tolist(), [12.5, 50, 50, 87.5])
+        X = sim(800, 25)[0]; r, th = irt.analyze(X, items(25)); np.testing.assert_allclose(th[0][2], e.percentile(X.sum(1)))      # Rasch: 총점 순위와 같다
+        s = r["scales"][0]; self.assertEqual([p for p, _ in s["pct"]], list(irt.PCT)); self.assertEqual(sorted(s["cdf"]), s["cdf"])
+
+    def test_result_does_not_depend_on_row_order(self):
+        X = sim(700, 20)[0]; q = np.random.default_rng(2).permutation(700); a, b = (irt.analyze(Y, items(20))[0]["scales"][0] for Y in (X, X[q]))
+        np.testing.assert_allclose([i["obs"] for i in a["items"]], [i["obs"] for i in b["items"]], atol=.0011); np.testing.assert_allclose(a["group"], b["group"], atol=.0011)
+
+    def test_two_pl_is_suggested_only_when_it_helps(self):
+        X = sim(2000, 30, slope=1)[0]; s = irt.analyze(X, items(30))[0]["scales"][0]; self.assertGreater(s["level"], s["alt"]["level"]); self.assertTrue(any("설정에서 2PL" in m for m in s["msg"]))
+        s = irt.analyze(sim(1500, 40, dims=2)[0], items(40))[0]["scales"][0]; self.assertEqual(s["alt"]["level"], 2); self.assertFalse(any("설정에서 2PL" in m for m in s["msg"]))
 
     def test_unusable_items_are_excluded(self):
         X = sim(600, 20)[0]; X[:, 0] = 1; X[:, 1] = 0; X[:, 2] = 1 - X[:, 2]
@@ -99,9 +117,11 @@ class Engine(unittest.TestCase):
         a, da = e.analyze(d, it, ["1", "2", "3"]); b, db = e.analyze(d, it, ["1", "2", "3"], irt_mode="auto")
         self.assertNotIn("irt", a); r = b.pop("irt"); self.assertEqual(a, b); b["irt"] = r
         w = openpyxl.load_workbook(io.BytesIO(export.result_xlsx(b, db))); self.assertEqual(w["IRT능력"].max_row, 301); self.assertEqual(w["IRT문항"].max_row, 49)
-        c = w["IRT곡선"]; self.assertEqual(len(c._charts), 1); self.assertIn(c["B1"].value, [c.cell(61 + k, 1).value for k in range(48)])
+        c = w["문항그래프"]; self.assertEqual(len(c._charts), 2); self.assertIn(c["B1"].value, [c.cell(61 + k, 1).value for k in range(48)])
         self.assertNotIn("IRT요약", openpyxl.load_workbook(io.BytesIO(export.result_xlsx(a, da))).sheetnames)
         h = export.report_html(b).decode("utf-8"); self.assertIn('"irt"', h); self.assertNotIn("응시299", h); self.assertIn("문항반응곡선", h)
+        self.assertEqual([c.value for c in w["IRT능력"][1]][4], "전체\n백분위"); self.assertEqual(w["응시자점수"]["D1"].value, "총점\n백분위")
+        n, dn = e.analyze(d, it, ["1", "2", "3"], irt_mode="auto", show_ids=True); k = dn["ids"].index(n["ids"][5]); self.assertAlmostEqual(n["irt"]["who"]["0"][5][1], dn["irt"][0][2][k], delta=.051); self.assertNotIn("who", r)
 
 
 if __name__ == "__main__":

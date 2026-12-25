@@ -8,7 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 import tkinter.font as tkfont
 import engine, export, irt
 
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 LOGDIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "ItemAnalyzer")
 INK, SUB, LINE, SOFT, NAVY, KEY = "#1b2340", "#5a6482", "#e6e9f3", "#f6f7fc", "#1b2340", "#3b6cf6"
 GN = ("양호", "주의", "검토")
@@ -19,7 +19,7 @@ LOW, FEW = "#b9c8f7", 60
 ORG = ORT = "#c43d1f"
 TH = [("p_low", "정답률 검토 (미만)"), ("p_warn", "정답률 주의 (미만)"), ("p_high", "정답률 주의 (초과)"), ("r_low", "변별도 검토 (미만)"),
       ("r_warn", "변별도 주의 (미만)"), ("r_good", "변별도 우수 표시 (이상)"), ("alpha_k", "신뢰도 저해 계수"), ("omit", "무응답 주의 (초과)")]
-IRTM = (("자동", "auto"), ("1PL", "1PL"), ("2PL", "2PL"), ("사용 안 함", "off"))
+IRTM = (("자동", "auto"), ("Rasch", "1PL"), ("2PL", "2PL"), ("사용 안 함", "off"))
 IL = ("가정에 맞음", "참고용", "사용 주의")
 TYPES = [("엑셀·CSV 파일", "*.xlsx *.xlsm *.xls *.xlsb *.csv *.txt *.tsv"), ("모든 파일", "*.*")]
 
@@ -271,7 +271,7 @@ class App(tk.Tk):
             ("신뢰도", "크론바흐 알파 = k/(k-1) × (1 - 문항분산의 합 ÷ 총점분산)\n0/1 채점에서는 KR-20과 같습니다. 문항을 하나씩 뺐을 때의 알파와 측정의 표준오차도 구합니다."),
             ("선지 분석", "선지마다 선택률, 총점과의 상관, 점수 4개 집단별 선택률을 구합니다. 오답이 제 역할을 하는지, 정답표에 오류가 없는지 살펴봅니다."),
             ("문항 판정", "지표를 기준값과 비교해 양호, 주의, 검토로 나눕니다. 하나라도 검토 기준에 걸리면 검토입니다."),
-            ("문항반응이론(IRT)", "응시자 능력과 문항 난이도를 같은 척도에 놓고 추정합니다. 응시자가 %d명 이상이면 1PL, %d명 이상이면 2PL을 씁니다. 문항 판정은 바꾸지 않습니다." % (irt.N_MIN, irt.N_2PL)),
+            ("문항반응이론(IRT)", "응시자 능력과 문항 난이도를 같은 척도에 놓고 추정합니다. 응시자가 %d명 이상이면 Rasch(1PL) 모형을 쓰고, %d명 이상이면 설정에서 2PL도 고를 수 있습니다. 능력수준은 백분위로도 보여줍니다. 문항 판정은 바꾸지 않습니다." % (irt.N_MIN, irt.N_2PL)),
             ("IRT 가정 점검", "문항들이 하나의 능력을 재는지 적합도(RMSEA %.2f 이하, CFI %.2f 이상)로 확인합니다. 맞지 않으면 결과보다 경고를 먼저 보여주고, 영역이 있으면 영역별로도 계산합니다. 문항마다 실제 정답률을 문항반응곡선에 겹쳐 어긋난 문항을 표시합니다." % irt.FIT_OK)]) + P(30)
         self.tx(c, x, y, "판정 기준 (기본값)", 18, True); self.tx(c, x + P(170), y + P(4), "파일을 연 뒤 설정 화면에서 바꿀 수 있습니다.", 13, fill=SUB); y += P(36)
         for g, t, d in ((2, "변별도", "%.2f 미만, 또는 음수" % D["r_low"]), (2, "정답률", "%s 미만" % pc(D["p_low"], 0)), (2, "정답 점검", "상위집단이 정답보다 오답을 더 많이 고르거나, 오답의 총점 상관이 정답보다 높고 우연 수준(1.645/√응시자 수)을 넘음"),
@@ -545,6 +545,7 @@ class App(tk.Tk):
         for key, name, note in (("t", "문항분석표", "제목을 누르면 정렬되고, 문항을 두 번 누르면 상세 화면으로 이동합니다. 행 색은 판정입니다."),
                                 ("o", "선지 반응분포", "정답 선지에는 ● 표시를 붙였습니다. ▲는 ‘정답 점검’에 걸린 오답입니다."),
                                 ("d", "영역별 요약", "신뢰도는 문항 수가 적을수록 낮게 나오므로, 문항 수가 비슷한 영역끼리 비교하세요."),
+                                ("p", "응시자 능력", "백분위는 이 시험 응시자 가운데 자기보다 낮은 사람의 비율(%)입니다. 값이 같은 사람은 절반만 셉니다. 제목을 누르면 정렬됩니다."),
                                 ("i", "IRT 문항표", "변별도(a)가 클수록 능력을 잘 구분하고, 난이도(b)가 클수록 어려운 문항입니다. 척도는 ‘IRT 분석’ 탭에서 고릅니다.")):
             if key == "i":
                 self.v_irt()
@@ -554,7 +555,7 @@ class App(tk.Tk):
             tv = ttk.Treeview(w, show="headings", selectmode="browse"); y = ttk.Scrollbar(w, command=tv.yview); x = ttk.Scrollbar(w, orient="horizontal", command=tv.xview)
             tv.config(yscrollcommand=y.set, xscrollcommand=x.set); tv.grid(row=0, column=0, sticky="nsew"); y.grid(row=0, column=1, sticky="ns"); x.grid(row=1, column=0, sticky="ew")
             self.tabs[key] = tv; setattr(self, "fr_" + key, fr)
-            if key != "d":
+            if key not in "dp":
                 tv.bind("<Double-1>", lambda e, tv=tv: self.goto(int(tv.focus())) if tv.identify_region(e.x, e.y) == "cell" and tv.focus() else None)
         for tv in (self.li, self.tabs["t"]):
             for g in (0, 1, 2):
@@ -610,6 +611,9 @@ class App(tk.Tk):
                        [(k, "", [X(d["name"]), X(d["k"]), N(d["m100"], 1), N(d["sd100"], 1), N(d["mean"], 1), N(d["sd"], 1), N(d["r"], 2), N(d["alpha"]), N(d["rt"], 2)] + [X(n) for n in d["n"]]) for k, d in enumerate(D["domains"])])
         else:
             self.nb.hide(self.fr_d)
+        E, I = self.det, D.get("irt") or {}; sc = [(k, I["scales"][k]["name"]) for k in E.get("irt", {})]; one = len(I.get("scales", [])) < 2; num = all(str(v).isdigit() for v in E["ids"])
+        self.table("p", [("응시자", 130, "center"), ("총점", 70, "e"), ("100점 환산", 96, "e"), ("총점 백분위", 100, "e")] + [(("" if one else n + " ") + t, max(100, 14 * len(n) + 74), "e") for _, n in sc for t in ("능력(θ)", "백분위")],
+                   [(r, "", [(int(E["ids"][r]) if num else E["ids"][r], E["ids"][r]), X(int(E["total"][r])), N(E["total"][r] * 100 / D["summary"]["K"], 1), N(E["pct"][r], 1)] + [q for k, _ in sc for q in (N(float(E["irt"][k][0][r]), 2), N(float(E["irt"][k][2][r]), 1))]) for r in sorted(range(len(E["ids"])), key=lambda r: -E["total"][r])])
         self.t_dom.set("전체 영역"); self.cd.config(values=["전체 영역"] + [d["name"] for d in D["domains"]])
         self.cd.pack(fill="x", pady=(0, self.px(8)), before=self.li_box) if dom else self.cd.pack_forget()
         bad = [i for i in it if i["grade"]]
@@ -887,26 +891,30 @@ class App(tk.Tk):
                 self.tx(c, v - P(4), m, a, 13, o["key"], anchor="e")
             y += P(32); c.create_line(L, y, R, y, fill=LINE)
         self.tx(c, L, y + P(8), "파란 줄이 정답입니다. 무응답 %s, 중복 마킹 %s" % (pc(i["omit"]), pc(i["multi"])), 13, fill=SUB); y += P(50)
-        self.tx(c, L, y, "점수 집단별 선택률", 17, True); y += P(28); self.tx(c, L, y, "정답 선택률은 점수가 높은 집단으로 갈수록 올라가야 정상입니다.", 13, fill=SUB); y += P(30)
+        q = self.item_scale(self.sel); on = bool((self.res.get("irt") or {}).get("on")); wide = on and R - L >= P(620); hw = (R - L - P(30)) / 2 if wide else min(R - L, P(660)); y0 = y
+        self.tx(c, L, y, "점수 집단별 선택률 (CTT)", 17, True); y += P(28); self.tx(c, L, y, "정답은 점수가 높은 집단으로 갈수록 올라가야 정상입니다.", 13, fill=SUB, width=hw); y += P(44 if wide else 30)
         S = [o for o in i["opts"] if o["key"] or o["p"] > 0]; x = L
         for o in S:
-            f, dd = ocol(i, o); c.create_line(x, y + P(9), x + P(24), y + P(9), fill=f, width=P(3 if o["key"] else 2), dash=dd); q = self.tx(c, x + P(30), y, o["o"] + "번" + (" 정답" if o["key"] else ""), 13, o["key"]); x = c.bbox(q)[2] + P(20)
-        y += P(32); l, r, t, b = L + P(44), min(R, L + P(660)), y, y + P(230); X = lambda k: l + P(20) + k * (r - l - P(40)) / 3; Y = lambda v: b - v * (b - t)
+            f, dd = ocol(i, o); c.create_line(x, y + P(9), x + P(24), y + P(9), fill=f, width=P(3 if o["key"] else 2), dash=dd); z = self.tx(c, x + P(28), y, o["o"] + "번" + (" 정답" if o["key"] else ""), 13, o["key"]); x = c.bbox(z)[2] + P(12)
+        y += P(32); l, r, t, b = L + P(44), L + hw, y, y + P(230); X = lambda k: l + P(30) + k * (r - l - P(60)) / 3; Y = lambda v: b - v * (b - t)
         for v in (0, .25, .5, .75, 1):
             c.create_line(l, Y(v), r, Y(v), fill="#b4bdd3" if v == 0 else "#e6e9f3"); self.tx(c, l - P(7), Y(v), pc(v, 0), 12, fill=SUB, anchor="e")
         for k, a in enumerate(("하", "중하", "중상", "상")):
-            self.tx(c, X(k), b + P(7), "%s (%s명)" % (a, format(self.res["summary"]["ng"][k], ",")), 12, fill=SUB, anchor="n")
+            self.tx(c, X(k), b + P(7), a, 12, fill=SUB, anchor="n"); self.tx(c, X(k), b + P(23), format(self.res["summary"]["ng"][k], ",") + "명", 11, fill=SUB, anchor="n")
         for o in sorted(S, key=lambda o: o["key"]):
             p = [(X(k), Y(v)) for k, v in enumerate(o["g"]) if v is not None]; f, dd = ocol(i, o)
             if len(p) > 1:
                 c.create_line(*[z for q in p for z in q], fill=f, width=P(3 if o["key"] else 2), dash=dd)
             for u, z in p:
                 rr = P(4 if o["key"] else 2.5); c.create_oval(u - rr, z - rr, u + rr, z + rr, fill=f, outline="white")
-        y = b + P(60); q = self.item_scale(self.sel)
-        if q:
-            s, j = q; self.tx(c, L, y, "문항반응곡선 (IRT)", 17, True); y += P(28)
-            d = self.tx(c, L, y, ("실제 정답률이 모형 곡선과 어긋납니다. 빨간 선이 차이입니다. " if j["mis"] else "") + "선은 %s 모형, 점은 능력 집단별 실제 정답률입니다. %s 척도로 계산했습니다." % (self.res["irt"]["model"], s["name"]), 13, fill=SUB, width=R - L); y = c.bbox(d)[3] + P(12)
-            self.i_icc(c, s, j, L, y, min(R - L, P(660)), P(280)); b = y + P(260)
+        if on:
+            x, y = (L + hw + P(30), y0) if wide else (L, b + P(64)); self.tx(c, x, y, "문항반응곡선 (IRT)", 17, True); y += P(28)
+            if q:
+                sc, j = q; bad = j["mis"] or j["over"]
+                self.tx(c, x, y, "점(실제 정답률)이 선(%s 모형)에 가까울수록 모형에 맞습니다. %s 척도로 계산했습니다." % (self.res["irt"]["label"], sc["name"]), 13, fill=SUB, width=hw); y += P(44)
+                self.tx(c, x, y, j["notes"][0] + "." if bad else "모형과 뚜렷하게 어긋나지 않습니다.", 13, True, TT[2] if j["mis"] else "#2350c8" if j["over"] else TT[0]); y += P(24); self.i_icc(c, sc, j, x, y, hw, P(282)); b = max(b, y + P(260))
+            else:
+                no = next((w for z in self.res["irt"]["scales"] for n, w in z["excluded"] if n == self.sel), ""); self.tx(c, x, y, "IRT 계산에서 뺀 문항입니다%s." % ("(%s)" % no if no else ""), 13, fill=SUB, width=hw); b = max(b, y)
         c.config(scrollregion=(0, 0, c.winfo_width(), b + P(50)))
 
     def item_scale(self, no):
@@ -963,7 +971,7 @@ class App(tk.Tk):
         if not D.get("on"):
             self.tx(c, L, y, "IRT 분석을 하지 않았습니다", 19, True); self.tx(c, L, y + P(34), D.get("why", ""), 14, fill=SUB, width=R - L)
             return c.config(scrollregion=(0, 0, c.winfo_width(), c.winfo_height()))
-        s = self.scale(); b = self.tx(c, L, y, "%s 척도 · %s · %d문항" % (s["name"], D["model"], s["k"]), 19, True)
+        s = self.scale(); b = self.tx(c, L, y, "%s 척도 · %s · %d문항" % (s["name"], D["label"], s["k"]), 19, True)
         if s["ok"] and s["level"] is not None:
             g = s["level"]; x = c.bbox(b)[2] + P(22); t = self.tx(c, x, y + P(13), IL[g], 14, True, TT[g], "w"); q = c.bbox(t)
             c.tag_lower(c.create_rectangle(q[0] - P(9), q[1] - P(3), q[2] + P(9), q[3] + P(3), fill=TB[g], outline=""), t)
@@ -989,12 +997,15 @@ class App(tk.Tk):
         self.tx(c, L, y, "응시자 능력과 문항 난이도", 17, True); self.tx(c, x2, y, "검사정보함수", 17, True); y += P(26)
         self.tx(c, L, y, "위는 응시자, 아래는 문항입니다. 두 분포가 겹칠수록 수준에 맞는 시험입니다.", 12, fill=SUB, width=w); self.tx(c, x2, y, "높은 곳일수록 그 능력 수준을 정확하게 잽니다.", 12, fill=SUB, width=w); y += P(36)
         self.i_wright(c, s, L, y, w, h); self.i_info(c, D, s, x2, y, w, h); y += h + P(30)
+        self.tx(c, L, y, "능력과 백분위", 17, True); self.tx(c, x2, y, "백분위별 능력수준", 17, True); y += P(26)
+        self.tx(c, L, y, "그 능력보다 낮은 응시자가 몇 %인지 보여줍니다. 응시자별 값은 ‘응시자 능력’ 탭에 있습니다.", 12, fill=SUB, width=w); self.tx(c, x2, y, "예상 정답률은 그 능력에서 이 척도의 문항을 맞힐 평균 확률입니다.", 12, fill=SUB, width=w); y += P(36)
+        self.i_pct(c, D, s, L, y, w, h); self.i_ptab(c, s, x2, y, w); y += h + P(30)
         two = D["model"] == "2PL"; y0 = y
         self.tx(c, L, y, "문항 난이도와 " + ("변별도" if two else "정답률"), 17, True); self.tx(c, x2, y, "%s 문항반응곡선" % label(self.res["items"][self.i_sel - 1]), 17, True); y += P(26)
         self.tx(c, L, y, "점을 누르면 오른쪽에 문항반응곡선이 나옵니다. 주황색은 비고가 있는 문항입니다.", 12, fill=SUB, width=w); self.tx(c, x2, y, "선은 모형, 점은 능력 집단별 실제 정답률입니다. 가까울수록 모형에 잘 맞습니다.", 12, fill=SUB, width=w); y += P(36)
         self.i_items(c, s, two, L, y, w, h); self.i_icc(c, s, next(i for i in s["items"] if i["no"] == self.i_sel), x2, y, w, h); y += h + P(30)
         self.tx(c, L, y, "모든 문항의 반응곡선", 17, True); y += P(26)
-        b = self.tx(c, L, y, ("빨간 제목은 실제 정답률이 모형과 어긋난 %d문항입니다. " % s["nmis"] if s["nmis"] else "모형과 뚜렷하게 어긋난 문항은 없습니다. ") + "곡선이 가파를수록 능력을 잘 구분하고, 오른쪽에 있을수록 어렵습니다. 누르면 위에서 크게 볼 수 있습니다.", 12, fill=SUB, width=R - L); y = c.bbox(b)[3] + P(12)
+        b = self.tx(c, L, y, ("빨간 제목은 실제 정답률이 모형과 어긋난 %d문항입니다. " % s["nmis"] if s["nmis"] else "모형과 뚜렷하게 어긋난 문항은 없습니다. ") + ("파란 제목은 모형보다 변별이 높은 %d문항으로, 문제로 보지 않습니다. " % s["nover"] if s["nover"] else "") + "곡선이 가파를수록 능력을 잘 구분하고, 오른쪽에 있을수록 어렵습니다. 누르면 위에서 크게 볼 수 있습니다.", 12, fill=SUB, width=R - L); y = c.bbox(b)[3] + P(12)
         y = self.i_grid(c, s, L, y, R - L, y0) + P(20)
         c.config(scrollregion=(0, 0, c.winfo_width(), y))
 
@@ -1031,6 +1042,24 @@ class App(tk.Tk):
         for k, (g, v) in enumerate(zip(D["grid"], s["info"])):
             c.create_rectangle(p[k][0] - u / 2, t, p[k][0] + u / 2, b, fill="", outline="", tags="n%d" % k); self.hover(c, "n%d" % k, "능력 %s\n정보량 %s, 표준오차 %s" % (nf(g, 1), nf(v), nf((v + 1) ** -.5)))
 
+    def i_pct(self, c, D, s, x, y, w, h):
+        P = self.px; l, r, t, b = self.i_axis(c, x, y, w, h, [(k / 4, "%d" % (k * 25)) for k in range(5)], "능력(θ)"); X = lambda v: l + (min(4, max(-4, v)) + 4) / 8 * (r - l); Y = lambda v: b - v / 100 * (b - t)
+        c.create_line([z for g, v in zip(D["grid"], s["cdf"]) for z in (X(g), Y(v))], fill=KEY, width=P(3))
+        for p, v in s["pct"]:
+            if p in (10, 25, 50, 75, 90):
+                q = P(5); tg = "k%d" % p; c.create_oval(X(v) - q, Y(p) - q, X(v) + q, Y(p) + q, fill="white", outline=INK, width=P(2), tags=tg); self.tx(c, X(v) + P(10), Y(p) + P(8), nf(v), 12, True, anchor="w"); self.hover(c, tg, "백분위 %d\n능력 %s" % (p, nf(v)))
+
+    def i_ptab(self, c, s, x, y, w):
+        P = self.px; xs = [x + w * k for k in (.2, .28, .66, 1)]; y += P(4)
+        for u, a, t in zip(xs, ("ne", "nw", "ne", "ne"), ("백분위", "뜻", "능력(θ)", "예상 정답률")):
+            self.tx(c, u, y, t, 12, fill=SUB, anchor=a)
+        y += P(21); c.create_line(x, y, x + w, y, fill=NAVY, width=2); it = s["items"]
+        for p, v in s["pct"][::-1]:
+            m = y + P(15); e = float(irt.prob([i["a"] for i in it], [i["b"] for i in it], v).mean())
+            for u, a, t in zip(xs, "ewee", (str(p), "가운데" if p == 50 else "상위 %d%%" % (100 - p) if p > 50 else "하위 %d%%" % p, nf(v), pc(e))):
+                self.tx(c, u, m, t, 13, u == xs[0], anchor=a)
+            y += P(30); c.create_line(x, y, x + w, y, fill=LINE)
+
     def i_items(self, c, s, two, x, y, w, h):
         P = self.px; A = s["items"]; m = max(1.5, -int(-max(i["a"] for i in A) * 2 // 1) / 2) if two else 1
         l, r, t, b = self.i_axis(c, x, y, w, h, [(k / 4, "%.2g" % (k * m / 4) if two else "%d%%" % (k * 25)) for k in range(5)] if not two or m % 1 == 0 else [(k * .5 / m, "%.1f" % (k * .5)) for k in range(int(m * 2) + 1)], "난이도(b, 오른쪽일수록 어려움)")
@@ -1048,8 +1077,8 @@ class App(tk.Tk):
             self.pick_item(no); r = c.cget("scrollregion").split(); c.yview_moveto(max(0, back - P(10)) / max(1, float(r[3])))
         for k, i in enumerate(s["items"]):
             x0, y0 = x + k % n * (cw + g), y + k // n * (ch + g); l, r, t, b = x0 + P(8), x0 + cw - P(8), y0 + P(28), y0 + ch - P(10); tg = "g%d" % i["no"]; on = i["no"] == self.i_sel
-            c.create_rectangle(x0, y0, x0 + cw, y0 + ch, fill="#fdf1f4" if i["mis"] else SOFT, outline=INK if on else "#fdf1f4" if i["mis"] else SOFT, tags=tg)
-            self.tx(c, l, y0 + P(6), label(self.res["items"][i["no"] - 1])[:9], 13, True, TT[2] if i["mis"] else INK, tags=tg); self.tx(c, r, y0 + P(8), "b " + nf(i["b"]), 11, fill=SUB, anchor="ne", tags=tg)
+            c.create_rectangle(x0, y0, x0 + cw, y0 + ch, fill=(bg := "#fdf1f4" if i["mis"] else "#e8eefe" if i["over"] else SOFT), outline=INK if on else bg, tags=tg)
+            self.tx(c, l, y0 + P(6), label(self.res["items"][i["no"] - 1])[:9], 13, True, TT[2] if i["mis"] else "#2350c8" if i["over"] else INK, tags=tg); self.tx(c, r, y0 + P(8), "b " + nf(i["b"]), 11, fill=SUB, anchor="ne", tags=tg)
             for v in (0, .5, 1):
                 c.create_line(l, b - v * (b - t), r, b - v * (b - t), fill="#dfe3ef", tags=tg)
             self.i_curve(c, s, i, l, r, t, b, 2, 2.5, 25, tg)
@@ -1074,7 +1103,7 @@ class App(tk.Tk):
         self.i_curve(c, s, i, l, r, t, b, 3, 5, 81)
         for k, (g, v) in enumerate(zip(s["group"], i["obs"])):
             self.hover(c, "o%d" % k, "능력 %s 집단\n실제 정답률 %s" % (nf(g), pc(v)))
-        self.tx(c, l + P(8), t + P(4), "난이도 %s (±%s)\n변별도 %s (±%s)" % (nf(i["b"]), nf(i["sb"]), nf(i["a"]), nf(i["sa"])) + ("\n" + irt.MIS if i["mis"] else ""), 12, fill=SUB)
+        self.tx(c, l + P(8), t + P(4), "난이도 %s (±%s)\n변별도 %s (±%s)" % (nf(i["b"]), nf(i["sb"]), nf(i["a"]), nf(i["sa"])) + ("\n" + i["notes"][0] if i["mis"] or i["over"] else ""), 12, fill=SUB)
 
     # ------------------------------------------------------------ 저장
     def ask_save(self, title, name, ext):

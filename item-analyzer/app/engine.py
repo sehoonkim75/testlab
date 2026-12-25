@@ -396,6 +396,12 @@ def rnd(x, d=6):
     return None if x is None or x != x else round(float(x), d)
 
 
+def percentile(v):
+    """백분위: 자기보다 낮은 응시자의 비율(%). 값이 같은 응시자는 절반만 낮은 것으로 센다"""
+    _, k, n = np.unique(np.round(np.asarray(v, float), 6), return_inverse=True, return_counts=True)
+    return ((np.cumsum(n) - n / 2) / n.sum() * 100)[np.ravel(k)]
+
+
 def tcrit(v):
     """양측 95% t 임계값 근사"""
     z = 1.959964
@@ -491,10 +497,12 @@ def analyze(data, items, options, T=None, exclude_blank=True, title="", source="
     scores = total[rank].astype(int).tolist()
     res = dict(title=title or "문항분석 보고서", source=source, summary=summ, scores=scores, ids=ids[rank].tolist() if show_ids else None, hist=hist, items=out, domains=dom,
                options=options, T=t)
-    det = dict(S=S.astype(int), total=total.astype(int), ids=ids.tolist(), dtot={d: v.astype(int).tolist() for d, v in dtot.items()}, dk={d["name"]: d["k"] for d in dom})
+    det = dict(S=S.astype(int), total=total.astype(int), ids=ids.tolist(), dtot={d: v.astype(int).tolist() for d, v in dtot.items()}, dk={d["name"]: d["k"] for d in dom}, pct=percentile(total).tolist())
     if irt_mode:
         import irt
         res["irt"], det["irt"] = irt.analyze(S, out, irt_mode)
+        if show_ids:                               # 보고서의 응시자별 표: 이름과 같은 순서로 (능력, 백분위)
+            res["irt"]["who"] = {str(k): [[rnd(v[0][i], 2), rnd(v[2][i], 1)] for i in rank] for k, v in det["irt"].items()}
     return res, det
 
 
