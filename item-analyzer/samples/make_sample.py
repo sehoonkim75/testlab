@@ -29,7 +29,7 @@ p = os.path.join(HERE, "모의자료_240명_45문항.xlsx")
 wb.save(p)
 with open(p, "rb") as f:
     cfg, data = engine.detect(engine.read_book(p, f.read()))
-res, det = engine.analyze(data, cfg["items"], cfg["options"], title="모의 자료 문항분석 보고서", source=os.path.basename(p), target=70.0)
+res, det = engine.analyze(data, cfg["items"], cfg["options"], title="모의 자료 문항분석 보고서", source=os.path.basename(p), target=70.0, irt_mode="auto")
 with open(os.path.join(HERE, "모의자료_문항분석보고서.html"), "wb") as f:
     f.write(export.report_html(res))
 print(cfg["persons"], cfg["n"], cfg["notes"], res["summary"]["m100"], res["summary"]["alpha"], res["summary"]["grades"])

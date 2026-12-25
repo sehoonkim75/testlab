@@ -14,8 +14,11 @@ function shape(g,x,y,r,extra=''){
 const tw=(t,f)=>[...String(t)].reduce((a,c)=>a+(c.charCodeAt(0)>0x2e80?f*.98:f*.6),0);
 function pill(x,y,t,c,x0,x1,f=12.5){const w=tw(t,f)+20,a=Math.max(x0,Math.min(x1-w,x-w/2));
   return`<rect x="${a}" y="${y-11}" width="${w}" height="22" rx="11" fill="${c}"/><text x="${a+w/2}" y="${y+4.5}" font-size="${f}" text-anchor="middle" style="fill:#fff;font-weight:700">${t}</text>`;}
-const IC={target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2" fill="#fff"/>',bars:'<rect x="4" y="12" width="4" height="8" rx="1.5"/><rect x="10" y="4" width="4" height="16" rx="1.5"/><rect x="16" y="8" width="4" height="12" rx="1.5"/>',layers:'<path d="M12 3 21 8l-9 5-9-5Z"/><path d="m3 13 9 5 9-5v3l-9 5-9-5Z"/>',check:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m8 12.3 3 3 5.3-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',dots:'<circle cx="6" cy="17" r="2.8"/><circle cx="12" cy="10" r="2.8"/><circle cx="18" cy="6" r="2.8"/><circle cx="18" cy="16" r="2.8"/>',card:'<rect x="3" y="4" width="18" height="7" rx="2.5"/><rect x="3" y="13" width="11" height="7" rx="2.5"/>',table:'<rect x="3" y="4" width="18" height="4.5" rx="1.8"/><rect x="3" y="10.2" width="18" height="4" rx="1.6"/><rect x="3" y="16" width="18" height="4" rx="1.6"/>',info:'<circle cx="12" cy="12" r="9"/><rect x="10.8" y="10.5" width="2.4" height="6.5" rx="1.2" fill="#fff"/><circle cx="12" cy="7.6" r="1.4" fill="#fff"/>'};
-const h2=(i,t,c='')=>`<h2 class="${c}"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[i]}</svg></span>${t}</h2>`;
+const IC={target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2" fill="#fff"/>',bars:'<rect x="4" y="12" width="4" height="8" rx="1.5"/><rect x="10" y="4" width="4" height="16" rx="1.5"/><rect x="16" y="8" width="4" height="12" rx="1.5"/>',layers:'<path d="M12 3 21 8l-9 5-9-5Z"/><path d="m3 13 9 5 9-5v3l-9 5-9-5Z"/>',check:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m8 12.3 3 3 5.3-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',dots:'<circle cx="6" cy="17" r="2.8"/><circle cx="12" cy="10" r="2.8"/><circle cx="18" cy="6" r="2.8"/><circle cx="18" cy="16" r="2.8"/>',user:'<circle cx="12" cy="8" r="4.2"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7Z"/>',card:'<rect x="3" y="4" width="18" height="7" rx="2.5"/><rect x="3" y="13" width="11" height="7" rx="2.5"/>',table:'<rect x="3" y="4" width="18" height="4.5" rx="1.8"/><rect x="3" y="10.2" width="18" height="4" rx="1.6"/><rect x="3" y="16" width="18" height="4" rx="1.6"/>',info:'<circle cx="12" cy="12" r="9"/><rect x="10.8" y="10.5" width="2.4" height="6.5" rx="1.2" fill="#fff"/><circle cx="12" cy="7.6" r="1.4" fill="#fff"/>'};
+// 절 제목. 누르면 접히고, 접은 절은 인쇄하지 않는다. c: j는 인쇄할 때 앞 절과 같은 쪽에 이어 붙임, off는 처음에 접어 둠
+const CH='<svg class="ch" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.2 6 7.8l3.5-3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const h2=(i,t,c='')=>`<h2 class="${c}"><button type="button" class="tg"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[i]}</svg></span><span class="tt">${t}</span>${CH}</button></h2>`;
+const h3=(k,t)=>`<h3 data-g="${E(k)}"><button type="button" class="tg">${t}${CH}</button></h3>`;
 const mk=g=>`<svg class="mk" viewBox="0 0 12 12" style="width:11px;height:11px;display:inline-block">${shape(g,6,6,4.6)}</svg>`;
 const tag=g=>`<span class="tag g${g}">${GN[g]}</span>`;
 const label=i=>/^\d+$/.test(i.name)?i.name+'번':i.name;
@@ -119,14 +122,86 @@ function curve(i){
   A.forEach(o=>{const p=o.g.map((v,g)=>v==null?null:[X(g),Y(v)]).filter(Boolean),[c,d]=ocol(i,o);if(!p.length)return;
     s+=`<polyline points="${p.map(q=>q.map(z=>z.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${o.key?3.6:2.2}" stroke-linecap="round" stroke-linejoin="round"/>`;
     if(o.key)p.forEach(q=>s+=`<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="#fff" stroke="${c}" stroke-width="2.6"/>`);});
-  return `<div class="clg">${i.opts.filter(o=>A.includes(o)).map(o=>{const[c,d]=ocol(i,o);return`<span><svg viewBox="0 0 18 8"><line x1="3" x2="15" y1="4" y2="4" stroke="${c}" stroke-width="${o.key?6:4}" stroke-linecap="round"/></svg>${E(o.o)}번${o.key?' 정답':''}</span>`;}).join('')}</div>`+s+'</svg>';}
+  return `<div class="clg cg">${i.opts.filter(o=>A.includes(o)).map(o=>{const[c,d]=ocol(i,o);return`<span><svg viewBox="0 0 18 8"><line x1="3" x2="15" y1="4" y2="4" stroke="${c}" stroke-width="${o.key?6:4}" stroke-linecap="round"/></svg>${E(o.o)}번${o.key?' 정답':''}</span>`;}).join('')}</div>`+s+'</svg>';}
 
 function card(i,D){
   return`<article class="card" id="it${i.no}"><header><b>${E(label(i))}</b>${tag(i.grade)}<span class="s">정답 ${E(i.key)} · 정답률 ${pc(i.p)} · 변별도 ${nf(i.r,3)}</span></header>
   ${i.flags.length?'<ul>'+i.flags.map(f=>`<li><b>${E(f[1])}</b> ${E(f[2])}</li>`).join('')+'</ul>':''}
-  <div class="in"><table><thead><tr><th class="m">선지</th><th class="l" style="width:32%">선택률</th><th></th><th>상위</th><th>하위</th><th>상관</th></tr></thead><tbody>
+  <div class="in${D.irt&&D.irt.on?' w':''}"><table><thead><tr><th class="m">선지</th><th class="l" style="width:32%">선택률</th><th></th><th>상위</th><th>하위</th><th>상관</th></tr></thead><tbody>
   ${i.opts.map(o=>`<tr><td class="m ${o.key?'k':''}">${E(o.o)}</td><td class="l" style="min-width:0"><i class="bar" style="width:${(o.p*100).toFixed(1)}%;background:${ocol(i,o)[0]}"></i></td><td>${pc(o.p)}</td><td>${pc(o.hi,0)}</td><td>${pc(o.lo,0)}</td><td>${nf(o.r)}</td></tr>`).join('')}
-  </tbody></table><div>${curve(i)}</div></div></article>`;}
+  </tbody></table>${duo(i,D)}</div></article>`;}
+// 문항이 들어 있는 대표 척도에서 IRT 결과를 찾는다. 전체 척도를 쓰기 어려우면 영역 척도를 쓴다
+function irtOf(D,no){const Q=D.irt;if(!Q||!Q.on)return null;let ex='';for(const s of (Q.first?Q.scales.slice(1):Q.scales.slice(0,1))){if(s.ok)for(const i of s.items)if(i.no===no)return{s,i};const x=s.excluded.find(q=>q[0]===no);if(x)ex=x[1];else if(!s.ok&&D.items[no-1].domain===s.name)ex='척도 분석 불가';}return{ex};}
+function duo(i,D){const q=irtOf(D,i.no);if(!q)return`<div>${curve(i)}</div>`;const nm=E(label(i));
+  return`<div class="duo"><div><h4>점수 집단별 선택률 <small>CTT</small></h4>${curve(i)}</div><div><h4>문항반응곡선 <small>IRT</small></h4>${q.i?`<div class="clg"><span>난이도(b) ${nf(q.i.b)}</span>${D.irt.model==='2PL'?`<span>변별도(a) ${nf(q.i.a)}</span>`:''}<span class="${q.i.mis?'bad':q.i.over?'ovr':''}">${E(q.i.notes.join(', ')||'모형과 잘 맞음')}</span></div>${icc(q.s,q.i,nm,230,136,10.5)}`:`<p class="cap">IRT 계산에서 뺀 문항입니다${q.ex?`(${E(q.ex)})`:''}.</p>`}</div></div>`;}
+
+// ---- 문항반응이론(IRT)
+const IL=['가정에 맞음','참고용','사용 주의'];
+function wright(s){const W=440,H=290,L=8,R=8,T=26,B=42,n=s.hist,m=Array(16).fill(0),X=v=>L+(v+4)/8*(W-L-R);s.items.forEach(i=>m[Math.min(15,Math.max(0,Math.floor((i.b+4)/.5)))]++);
+  const z=T+(H-T-B-32)*.55,f1=(z-T-4)/Math.max(...n),f2=(H-B-30-z)/Math.max(...m),u=(W-L-R)/16;let o=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="응시자 능력과 문항 난이도의 분포">`;
+  for(let k=0;k<16;k++){const x=X(k/2-4),t=`${nf(k/2-4,1)} ~ ${nf(k/2-3.5,1)}`;
+    if(n[k])o+=`<rect class="bn" data-t="능력 ${t}&lt;br&gt;응시자 ${n0(n[k])}명" x="${x+1.5}" y="${z-n[k]*f1}" width="${u-3}" height="${n[k]*f1}" rx="3" fill="${KEY}"/>`+(n[k]*f1>0?`<text x="${x+u/2}" y="${z-n[k]*f1-4}" font-size="10" text-anchor="middle">${n0(n[k])}</text>`:'');
+    if(m[k])o+=`<rect class="bn" data-t="난이도 ${t}&lt;br&gt;${m[k]}문항" x="${x+1.5}" y="${z}" width="${u-3}" height="${m[k]*f2}" rx="3" fill="#f2683c"/><text x="${x+u/2}" y="${z+m[k]*f2+11}" font-size="10" text-anchor="middle">${m[k]}</text>`;}
+  for(let v=-4;v<=4;v+=2)o+=`<text x="${X(v)}" y="${H-B+18}" font-size="11.5" text-anchor="${v===-4?'start':v===4?'end':'middle'}">${v}</text>`;
+  return o+`<line x1="${L}" x2="${W-R}" y1="${z}" y2="${z}" stroke="#b4bdd3"/><text x="${L}" y="14" font-size="12" style="fill:${KEY};font-weight:700">응시자(명)</text><text x="${L}" y="${H-B-2}" font-size="12" style="fill:#b8431c;font-weight:700">문항(개)</text><text x="${W/2}" y="${H-5}" font-size="11.5" text-anchor="middle">능력(θ)과 난이도(b). 양 끝 칸은 그 밖의 값을 포함합니다</text></svg>`;}
+function infoc(D,s){const W=440,H=290,L=34,R=8,T=14,B=42,mx=Math.max(...s.info),st=[.2,.5,1,2,5,10,20,50,100].find(q=>mx/q<=5)||1000,top=st*Math.max(1,Math.ceil(mx/st)),X=v=>L+(v+4)/8*(W-L-R),Y=v=>T+(1-v/top)*(H-T-B),p=D.irt.grid.map((g,k)=>X(g).toFixed(1)+' '+Y(s.info[k]).toFixed(1)).join('L');
+  let o=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="검사정보함수">`;for(let k=0;k*st<=top+1e-9;k++)o+=`<line x1="${L}" x2="${W-R}" y1="${Y(k*st)}" y2="${Y(k*st)}" stroke="${k?'#e6e9f3':'#b4bdd3'}"/><text x="${L-6}" y="${Y(k*st)+4}" font-size="11.5" text-anchor="end">${+(k*st).toFixed(1)}</text>`;
+  o+=`<path d="M${p}L${X(4)} ${Y(0)}L${X(-4)} ${Y(0)}Z" fill="#dfe7fe"/><path d="M${p}" fill="none" stroke="${KEY}" stroke-width="3.5" stroke-linecap="round"/>`;
+  for(let v=-4;v<=4;v+=2)o+=`<text x="${X(v)}" y="${H-B+18}" font-size="11.5" text-anchor="${v===4?'end':'middle'}">${v}</text>`;
+  const u=(W-L-R)/40;D.irt.grid.forEach((g,k)=>o+=`<rect class="bn" data-t="능력 ${nf(g,1)}&lt;br&gt;정보량 ${nf(s.info[k])}, 표준오차 ${nf(1/Math.sqrt(s.info[k]+1))}" x="${X(g)-u/2}" y="${T}" width="${u}" height="${H-T-B}" fill="transparent"/>`);
+  return o+`<text x="${(L+W-R)/2}" y="${H-5}" font-size="11.5" text-anchor="middle">능력(θ)</text></svg>`;}
+// 능력과 백분위: 곡선에서 능력(θ)에 해당하는 백분위를 읽는다
+function pctc(D,s){const W=440,H=250,L=34,R=10,T=14,B=42,X=v=>L+(Math.min(4,Math.max(-4,v))+4)/8*(W-L-R),Y=v=>T+(1-v/100)*(H-T-B),g=D.irt.grid;
+  let o=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="능력에 따른 백분위">`;[0,25,50,75,100].forEach(v=>o+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v?'#e6e9f3':'#b4bdd3'}"/><text x="${L-6}" y="${Y(v)+4}" font-size="11.5" text-anchor="end">${v}</text>`);
+  o+=`<path d="M${g.map((v,k)=>X(v).toFixed(1)+' '+Y(s.cdf[k]).toFixed(1)).join('L')}" fill="none" stroke="${KEY}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  s.pct.filter(p=>[10,25,50,75,90].includes(p[0])).forEach(p=>o+=`<circle class="bn" data-t="백분위 ${p[0]}&lt;br&gt;능력 ${nf(p[1])}" cx="${X(p[1])}" cy="${Y(p[0])}" r="6" fill="#fff" stroke="${INK}" stroke-width="2.6"/><text x="${X(p[1])+11}" y="${Y(p[0])+13}" font-size="12.5" style="fill:${INK};font-weight:700">${nf(p[1])}</text>`);
+  for(let v=-4;v<=4;v+=2)o+=`<text x="${X(v)}" y="${H-B+18}" font-size="11.5" text-anchor="${v===4?'end':'middle'}">${v}</text>`;
+  return o+`<text x="${(L+W-R)/2}" y="${H-5}" font-size="11.5" text-anchor="middle">능력(θ)</text></svg>`;}
+function pctt(s){const e=t=>s.items.reduce((a,i)=>a+1/(1+Math.exp(-i.a*(t-i.b))),0)/s.items.length;
+  return`<table><thead><tr><th>백분위</th><th class="l">뜻</th><th>능력(θ)</th><th>예상 정답률</th></tr></thead><tbody>${[...s.pct].reverse().map(p=>`<tr><td><b>${p[0]}</b></td><td class="l">${p[0]===50?'가운데':p[0]>50?`상위 ${100-p[0]}%`:`하위 ${p[0]}%`}</td><td>${nf(p[1])}</td><td>${pc(e(p[1]))}</td></tr>`).join('')}</tbody></table>`;}
+// 응시자별 능력수준. 보고서에 이름을 넣도록 설정했을 때만 나온다
+function whoSec(D){if(!D.ids)return'';const N=D.scores.length,c=100/D.summary.K,Q=D.irt&&D.irt.on?D.irt:null,ks=Q&&Q.who?(Q.first?Object.keys(Q.who).filter(k=>k!=='0'):['0']):[],cut=!!Q&&ks.some(k=>Q.scales[k].excluded.length),raw=!Q||Q.first||Q.model==='2PL'||cut;
+  const m={};D.scores.forEach(v=>m[v]=(m[v]||0)+1);const pr={};D.scores.forEach((v,k)=>{if(pr[v]==null)pr[v]=(N-k-m[v]/2)/N*100;});
+  const bar=v=>`<td class="pb2"><i style="width:${v}%"></i></td><td><b>${nf(v,1)}</b></td>`;
+  return h2('user','응시자별 능력수준',N>FEW?'off':'')+`<p class="lead">백분위는 이 시험 응시자 가운데 자기보다 낮은 사람의 비율입니다. 백분위 90이면 응시자의 90%보다 높다는 뜻입니다. 점수가 같은 사람은 절반만 낮은 것으로 셉니다.${cut?' IRT 계산에서 뺀 문항이 있어 총점이 같아도 능력은 다를 수 있습니다.':''}</p>
+  <div class="tw"><table><thead><tr><th class="m">응시자</th><th>총점(100점)</th>${raw?'<th colspan="2">총점 백분위</th>':''}${ks.map(k=>{const n=Q.scales.length>1?E(Q.scales[k].name)+' ':'';return`<th>${n}능력(θ)</th><th colspan="2">${n}백분위</th>`;}).join('')}</tr></thead><tbody>${D.ids.map((d,r)=>`<tr><td class="m">${E(d)}</td><td>${nf(D.scores[r]*c,1)}</td>${raw?bar(pr[D.scores[r]]):''}${ks.map(k=>`<td>${nf(Q.who[k][r][0])}</td>${bar(Q.who[k][r][1])}`).join('')}</tr>`).join('')}</tbody></table></div>`;}
+// 문항반응곡선: 선은 모형, 점은 능력 집단별 실제 정답률. 어긋난 문항은 둘 사이를 빨간 선으로 잇는다
+function icc(s,i,nm,W=180,H=118,f=9){const L=f*2.7,R=6,T=6,B=f*2,X=v=>L+(Math.min(4,Math.max(-4,v))+4)/8*(W-L-R),Y=v=>T+(1-v)*(H-T-B),P=t=>1/(1+Math.exp(-i.a*(t-i.b)));let d='',o=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${nm} 문항반응곡선">`;
+  [0,.5,1].forEach(v=>o+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#dfe3ef"/><text x="${L-4}" y="${Y(v)+3.5}" font-size="${f}" text-anchor="end">${v*100}</text>`);
+  [-4,-2,0,2,4].forEach(v=>o+=`<text x="${X(v)}" y="${H-5}" font-size="${f}" text-anchor="middle">${v}</text>`);
+  for(let k=0;k<=40;k++)d+=(k?'L':'M')+X(k/5-4).toFixed(1)+' '+Y(P(k/5-4)).toFixed(1);
+  if(i.mis)s.group.forEach((g,k)=>o+=`<line x1="${X(g).toFixed(1)}" x2="${X(g).toFixed(1)}" y1="${Y(i.obs[k]).toFixed(1)}" y2="${Y(P(g)).toFixed(1)}" stroke="${GC[2]}" stroke-width="2"/>`);
+  o+=`<path d="${d}" fill="none" stroke="${KEY}" stroke-width="2.4" stroke-linecap="round"/>`;
+  s.group.forEach((g,k)=>o+=`<circle class="bn" data-t="능력 ${nf(g)} 집단&lt;br&gt;실제 ${pc(i.obs[k])}, 모형 ${pc(P(g))}" cx="${X(g).toFixed(1)}" cy="${Y(i.obs[k]).toFixed(1)}" r="3" fill="#fff" stroke="${i.mis?GC[2]:INK}" stroke-width="1.6"/>`);
+  return o+'</svg>';}
+function curves(D,s){const n=s.nmis,C=D.irt.crit,two=D.irt.model==='2PL',ov=s.nover;return`<h3 class="ph">문항반응곡선</h3><p class="lead">파란 선은 모형이 예상한 정답률, 점은 응시자를 능력 순으로 ${s.group.length}개 집단으로 나눈 실제 정답률입니다. 곡선이 가파를수록 능력을 잘 구분하고, 오른쪽에 있을수록 어렵습니다. ${n?`<b style="color:#a81c3f">붉은 칸 ${n}문항</b>은 실제 정답률이 모형과 어긋납니다. 붉은 선이 그 차이입니다.`:'모형과 뚜렷하게 어긋난 문항은 없습니다.'}${ov?` <b style="color:#2350c8">푸른 칸 ${ov}문항</b>은 모형보다 변별이 높은 문항으로, 문제로 보지 않습니다.`:''}</p>
+  <div class="icw">${n?`<div class="flt"><div class="seg" role="group" aria-label="곡선 고르기"><button type="button" data-c="0" aria-pressed="true">전체 ${s.items.length}</button><button type="button" data-c="1" aria-pressed="false">어긋난 문항 ${n}</button></div></div>`:''}
+  <div class="icc">${s.items.map(i=>{const nm=E(label(D.items[i.no-1]));return`<figure class="${i.mis?'mis':i.over?'ov':''}" data-i="${i.no}"><figcaption><b>${nm}</b><span>${two?`a ${nf(i.a)} · `:''}b ${nf(i.b)}</span></figcaption>${icc(s,i,nm)}</figure>`;}).join('')}</div></div>
+  ${n?`<p class="cap" style="margin:8px 0 14px">어긋난 문항은 S-X² 적합도의 p값이 ${C.px} 미만이고 정답률 차이가 평균 ${nf(C.gap*100,0)}%p 이상인 문항입니다. ${two?'':'Rasch는 변별도를 모두 같다고 보므로, ‘변별 낮음’은 능력이 올라도 정답률이 덜 오르는 문항입니다. '}문항을 누르면 상세 분석으로 이동합니다.</p>`:''}`;}
+function irtSec(D){const Q=D.irt;if(!Q||!Q.on)return'';const nm=n=>E(D.items[n-1].name),two=Q.model==='2PL',all=Q.scales,show=Q.first===0?[all[0]]:all.slice(1).filter(s=>s.ok),lv=s=>s.level==null?'–':`<span class="tag g${s.level}">${IL[s.level]}</span>`;
+  const row=(s,i)=>`<tr><td class="m">${nm(i.no)}</td><td>${pc(i.p)}</td>${two?`<td>${nf(i.a)}</td><td>${nf(i.sa)}</td>`:''}<td>${nf(i.b)}</td><td>${nf(i.sb)}</td><td class="l">${E(i.notes.join(', '))}</td></tr>`;
+  const one=s=>`<section class="dg">${h3('irt'+s.name,`${E(s.name)}<small>${s.k}문항</small>${lv(s)}`)}<div class="gb"><p class="lead">${s.msg.map(E).join(' ')}${two?'':` 모든 문항의 변별도(a)는 ${nf(s.items[0].a)}로 같습니다.`}${s.excluded.length?` 계산에서 뺀 문항은 ${s.excluded.map(x=>`${nm(x[0])}(${E(x[1])})`).join(', ')}입니다.`:''}${s.dep.length?` 의존이 의심되는 쌍: ${s.dep.slice(0,6).map(x=>`${nm(x[0])}–${nm(x[1])}`).join(', ')}${s.ndep>6?` 외 ${s.ndep-6}개`:''}.`:''}</p>
+  <div class="irt2 nb"><div class="panel"><h3 class="ph">응시자 능력과 문항 난이도</h3>${wright(s)}</div><div class="panel"><h3 class="ph">검사정보함수</h3>${infoc(D,s)}</div></div>
+  <div class="irt2 nb"><div class="panel"><h3 class="ph">능력과 백분위</h3>${pctc(D,s)}</div><div class="panel"><h3 class="ph">백분위별 능력수준</h3>${pctt(s)}<p class="cap" style="margin-top:8px">백분위는 이 시험 응시자 가운데 자기보다 낮은 사람의 비율입니다. 예상 정답률은 그 능력에서 이 척도의 문항을 맞힐 평균 확률입니다.</p></div></div>
+  ${curves(D,s)}
+  <div class="tw"><table><thead><tr><th class="m">문항</th><th>정답률</th>${two?'<th>변별도(a)</th><th>표준오차</th>':''}<th>난이도(b)</th><th>표준오차</th><th class="l">비고</th></tr></thead><tbody>${s.items.map(i=>row(s,i)).join('')}</tbody></table></div></div></section>`;
+  return`${h2('layers','문항반응이론(IRT) 분석')}<p class="lead">${Q.label} 모형으로 응시자 능력과 문항 난이도를 같은 척도에 놓고 추정했습니다.${two?'':' 모든 문항의 변별도를 같다고 보므로, 계산에 넣은 문항에서 맞힌 개수가 같으면 능력도 같습니다.'} 능력은 평균 0, 표준편차 1을 기준으로 하며, 척도가 다르면 숫자를 서로 비교할 수 없습니다. 이 결과는 문항 양호도 판정에 쓰지 않았습니다.${Q.notes.length?' '+Q.notes.map(E).join(' '):''}</p>
+  <div class="tw"><table><thead><tr><th class="l">척도</th><th>문항 수</th><th class="m">가정 점검</th><th>RMSEA</th><th>CFI</th><th>능력 추정 신뢰도</th><th>의존 의심 쌍</th><th>어긋난 문항</th></tr></thead><tbody>${all.map(s=>`<tr><td class="l">${E(s.name)}</td><td>${s.k}</td>${s.ok?`<td class="m">${lv(s)}</td><td>${nf(s.rmsea,3)}</td><td>${nf(s.cfi,3)}</td><td>${nf(s.rel,3)}</td><td>${s.ndep}</td><td>${s.nmis}</td>`:`<td class="l" colspan="6">${E(s.why)}</td>`}</tr>`).join('')}</tbody></table></div>
+  <p class="cap" style="margin-top:8px">가정 점검은 문항들이 하나의 능력을 재는지 확인합니다. RMSEA ${nf(Q.crit.ok[0])} 이하이고 CFI ${nf(Q.crit.ok[1])} 이상이면 ‘가정에 맞음’, RMSEA ${nf(Q.crit.bad[0])} 초과이거나 CFI ${nf(Q.crit.bad[1])} 미만이면 ‘사용 주의’입니다.${show[0]!==all[0]?' 전체를 한 척도로 보기 어려워 아래에는 영역별 결과만 실었습니다.':''}</p>${show.map(one).join('')}`;}
+
+// 절 접기와 목차. 제목(h2)부터 다음 제목 앞까지를 한 절로 묶는다
+const aria=s=>s.querySelector('.tg').setAttribute('aria-expanded',String(!s.classList.contains('off')));
+function fold(el){const nav=el.querySelector('.toc'),A=[];
+  el.querySelectorAll(':scope>h2').forEach(h=>{const s=document.createElement('section'),b=document.createElement('div');s.className='sec '+h.className;h.className='';b.className='bd';h.before(s);let n=h.nextSibling;s.append(h,b);
+    while(n&&!(n.nodeType===1&&(n.tagName==='H2'||n.classList.contains('tip')))){const x=n.nextSibling;b.append(n);n=x;}A.push(s);});
+  nav.innerHTML=`<div class="th"><b>목차</b><span><button type="button" data-a="1">모두 펼치기</button><button type="button" data-a="0">모두 접기</button></span></div><ol>${A.map((s,k)=>`<li><button type="button" data-s="${k}">${s.querySelector('.tt').innerHTML}</button></li>`).join('')}</ol><p class="cap">제목을 누르면 접히고, 접은 절은 인쇄하지 않습니다. <label><input type="checkbox" checked> 인쇄할 때 절마다 새 쪽에서 시작</label></p>`;
+  const L=[...nav.querySelectorAll('[data-s]')],set=(s,on)=>{s.classList.toggle('off',!on);aria(s);const l=L[A.indexOf(s)];l.classList.toggle('off',!on);l.title=on?'':'접혀 있음';let f=1;A.forEach(x=>{const o=x.classList.contains('off');x.classList.toggle('fst',!o&&!!f);if(!o)f=0;});};
+  A.forEach(s=>{set(s,!s.classList.contains('off'));s.querySelector('.tg').onclick=()=>set(s,s.classList.contains('off'));});
+  L.forEach((b,k)=>b.onclick=()=>{set(A[k],true);A[k].scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});});
+  nav.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const on=b.dataset.a==='1';A.forEach(s=>set(s,on));if(on)el.querySelectorAll('.dg.off').forEach(g=>g.querySelector('.tg').click());});
+  const c=nav.querySelector('input'),pg=()=>el.classList.toggle('pg',c.checked);c.onchange=pg;pg();
+  el.querySelectorAll('.dg').forEach(aria);
+  return{open:s=>set(s,true),item:A.find(s=>s.classList.contains('it'))};}
 
 window.renderReport=function(el,D,opt={}){
   const S=D.summary,T=D.T,it=D.items,dom=D.domains.length>0,g=S.grades,bad=it.filter(i=>i.grade),key=it.filter(i=>i.flags.some(f=>f[1]==='정답 점검'));
@@ -149,45 +224,50 @@ window.renderReport=function(el,D,opt={}){
   <div><span>중앙값</span><b>${nf(S.med100,1)}</b><em>원점수 ${nf(S.median,S.median%1?1:0)}</em></div>${S.target!=null?`<div><span>목표 이상 응시자</span><b>${n0(S.nge)}명</b><em>전체의 ${pc(S.nge/S.N)}</em></div>`:''}
   <div><span>신뢰도 (α)</span><b>${nf(S.alpha,3)}</b><em>${av}, 측정오차 ±${S.sem==null?'–':nf(S.sem*100/S.K,1)}점</em></div></div>
   <p class="cap" style="margin-top:12px">점수는 문항당 배점을 같게 보고 100점 만점으로 환산했습니다. 원점수 만점은 ${S.K}점입니다.</p>
-  ${h2('bars','응시자 점수분포')}<p class="lead">막대 위 숫자는 인원수입니다.${S.target!=null?' 진한 막대는 목표 평균 이상, 옅은 막대는 미만입니다.':''}</p><div class="fit panel">${histo(D)}</div>
+  <nav class="toc" aria-label="목차"></nav>
+  ${h2('bars','응시자 점수분포','j')}<p class="lead">막대 위 숫자는 인원수입니다.${S.target!=null?' 진한 막대는 목표 평균 이상, 옅은 막대는 미만입니다.':''}</p><div class="fit panel">${histo(D)}</div>
   <div class="nb"><h3 class="ph">${S.N<=FEW?'응시자별 점수':'응시자 순위별 점수'}</h3><p class="lead">${S.N<=FEW?'점 하나가 응시자 한 명입니다.'+(S.target!=null?' 진한 점은 목표 평균 이상, 옅은 점은 미만입니다.':''):'응시자를 점수가 높은 순으로 세웠을 때 상위 몇 %가 몇 점인지 보여줍니다.'+(S.target!=null?` 진한 구간이 목표 평균 이상으로, 상위 ${pc(S.nge/S.N)}입니다.`:'')}</p><div class="fit panel">${people(D)}</div></div>
-  ${dom?`${h2('layers','영역별 평균과 표준편차','pb')}<p class="lead">숫자는 영역 평균, 옅은 띠는 평균에서 표준편차 1배 범위입니다. 100점 만점으로 환산했습니다.</p><div class="panel">${domchart(D)}</div>
+  ${dom?`${h2('layers','영역별 평균과 표준편차')}<p class="lead">숫자는 영역 평균, 옅은 띠는 평균에서 표준편차 1배 범위입니다. 100점 만점으로 환산했습니다.</p><div class="panel">${domchart(D)}</div>
   <div class="tw" style="margin-top:14px"><table><thead><tr>${ths([['영역','l'],['문항 수'],['평균'],['표준편차'],...(S.target!=null?[['목표와의 차이']]:[]),['원점수 평균'],['원점수 표준편차'],['신뢰도']])}</tr></thead><tbody>${[...D.domains,{name:'전체',k:S.K,m100:S.m100,sd100:S.sd100,mean:S.mean,sd:S.sd,alpha:S.alpha,all:1}].map(d=>`<tr${d.all?' class="tot"':''}><td class="l">${E(d.name)}</td><td>${d.k}</td><td><b>${nf(d.m100,1)}</b></td><td><b>${nf(d.sd100,1)}</b></td>${S.target!=null?`<td>${sg(d.m100-S.target)}</td>`:''}<td>${nf(d.mean,1)}</td><td>${nf(d.sd,1)}</td><td>${nf(d.alpha,3)}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${whoSec(D)}
   ${h2('check','문항 양호도')}<p class="lead">${verdict}</p>
   <div class="panel sum"><div class="dn">${donut(g,S.K)}</div><div><div class="lg">${g.map((n,k)=>`<span>${mk(k)}${GN[k]} <b>${n}문항</b> (${pc(n/S.K,0)})</span>`).join('')}</div>
   ${dom?`<div class="ds">${D.domains.map(d=>`<span>${E(d.name)}</span><div class="stack">${d.n.map((n,k)=>n?`<i style="flex:${n};background:${GC[k]}" title="${GN[k]} ${n}"></i>`:'').join('')}</div><b>${d.n[0]} / ${d.k}</b>`).join('')}</div><p class="cap">오른쪽 숫자는 양호 문항 수 / 전체 문항 수입니다.</p>`:`<div class="stack">${g.map((n,k)=>n?`<i style="flex:${n};background:${GC[k]}"></i>`:'').join('')}</div>`}</div></div>
   ${key.length?`<p><b>정답표를 먼저 확인할 문항:</b> ${key.map(i=>E(label(i))).join(', ')}</p>`:''}${S.N<100?`<p>응시자가 ${S.N}명이라 문항 지표가 불안정합니다. 100명 미만이면 판정을 참고용으로만 보세요.</p>`:''}
   <p class="lead" style="margin-top:14px">문항번호 아래 숫자는 변별도입니다. 문항을 누르면 상세 분석으로 이동합니다. 평균 변별도는 ${nf(S.r)}입니다.</p>
   <div class="map">${dom?D.domains.map(d=>`<h3>${E(d.name)} <span style="font-weight:400">양호 ${d.n[0]}, 주의 ${d.n[1]}, 검토 ${d.n[2]}</span></h3>`+tiles(it.filter(i=>i.domain===d.name))).join(''):tiles(it)}</div>
-  <div class="nb">${h2('dots','난이도와 변별도')}<p class="lead">오른쪽 위로 갈수록 쉽고 변별이 잘 되는 문항입니다. 점검 대상에는 문항번호를 표시했습니다.</p>
+  ${h2('dots','난이도와 변별도','j')}<div class="nb"><p class="lead">오른쪽 위로 갈수록 쉽고 변별이 잘 되는 문항입니다. 점검 대상에는 문항번호를 표시했습니다.</p>
   <div class="panel">${scatter(D)}</div></div>
-  ${h2('card','문항별 상세 분석')}<p class="lead">정답 선택률은 점수가 높은 집단으로 갈수록 올라가야 정상입니다. 오답이 함께 올라가면 정답과 선지를 확인하세요. 그래프는 점수 집단별 선택률이며, 선과 막대의 색이 같으면 같은 선지입니다. 상위·하위는 총점 상위 27%와 하위 27% 집단의 선택률, 상관은 총점과의 상관입니다.</p>
+  ${h2('card','문항별 상세 분석','it')}<p class="lead">정답 선택률은 점수가 높은 집단으로 갈수록 올라가야 정상입니다. 오답이 함께 올라가면 정답과 선지를 확인하세요. ${D.irt&&D.irt.on?'왼쪽 그래프는 점수 집단별 선택률(CTT), 오른쪽은 문항반응곡선(IRT)입니다. 문항반응곡선의 점이 선에 가까울수록 모형에 맞습니다. ':'그래프는 점수 집단별 선택률입니다. '}선과 막대의 색이 같으면 같은 선지입니다. 상위·하위는 총점 상위 27%와 하위 27% 집단의 선택률, 상관은 총점과의 상관입니다.</p>
   <div class="flt"><div class="seg" role="group" aria-label="점검 여부"><button type="button" data-f="1" aria-pressed="true">점검 대상 ${bad.length}</button><button type="button" data-f="0" aria-pressed="false">전체 ${S.K}</button></div>
   ${dom?`<div class="chips" role="group" aria-label="영역">${[['','전체 영역'],...D.domains.map(d=>[d.name,d.name])].map((x,k)=>`<button type="button" data-d="${E(x[0])}" aria-pressed="${!k}">${E(x[1])}<em></em></button>`).join('')}</div>`:''}</div>
   <div class="dt"></div>
-  ${h2('table','문항분석표','pb')}<p class="lead">색은 판정 기준에 걸린 값입니다. 초록 칸은 변별도 ${nf(T.r_good)} 이상입니다.</p>
+  ${h2('table','문항분석표')}<p class="lead">색은 판정 기준에 걸린 값입니다. 초록 칸은 변별도 ${nf(T.r_good)} 이상입니다.</p>
   <div class="tw"><table><thead><tr>${ths([['문항','m'],...(dom?[['영역','l']]:[]),['정답','m'],['판정','m'],['정답률'],['변별도'],['교정<br>변별도'],...(dom?[['영역<br>상관']]:[]),['상하위<br>차이'],['제거 시<br>신뢰도'],['무응답'],['점검 사유','l']])}</tr></thead><tbody>
   ${it.map(i=>`<tr class="go" data-i="${i.no}"><td class="m">${E(i.name)}</td>${dom?`<td class="l">${E(i.domain)}</td>`:''}<td class="m">${E(i.key)}</td><td class="m">${tag(i.grade)}</td><td class="${cls.p(i.p,T)}">${pc(i.p)}</td><td class="${i.flags.some(f=>f[1]==='변별도 판단 보류')?'hi1':cls.r(i.r,T)}">${nf(i.r,3)}</td><td>${nf(i.rc,3)}</td>${dom?`<td>${nf(i.rd)}</td>`:''}<td>${nf(i.D)}</td><td class="${i.aid!=null&&S.alpha!=null&&i.aid>S.alpha+T.alpha_k/S.K?'hi1':''}">${nf(i.aid,3)}</td><td class="${i.omit>T.omit?'hi1':''}">${pc(i.omit)}</td><td class="l">${E(i.flags.map(f=>f[1]).join(', '))}</td></tr>`).join('')}</tbody></table></div>
-  ${h2('table','선지 반응분포','pb')}<p class="lead">파란 칸이 정답입니다. 빨간 칸은 ‘정답 점검’에 걸린 오답입니다.</p>
+  ${h2('table','선지 반응분포')}<p class="lead">파란 칸이 정답입니다. 빨간 칸은 ‘정답 점검’에 걸린 오답입니다.</p>
   <div class="tw"><table><thead><tr><th class="m" rowspan="2">문항</th><th class="m" colspan="${D.options.length}">선택률</th><th class="m" colspan="${D.options.length}">총점 상관</th><th rowspan="2">중복<br>마킹</th><th rowspan="2">무응답</th>${oth?'<th rowspan="2">기타</th>':''}</tr><tr>${ths([...D.options,...D.options].map(o=>[E(o)+'번']))}</tr></thead><tbody>
   ${it.map((i,x)=>{const c=o=>o.key?'k':o.rev?'hi2':'';return`${dom&&(!x||it[x-1].domain!==i.domain)?`<tr class="gr"><td class="l" colspan="${D.options.length*2+3+(oth?1:0)}">${E(i.domain)}</td></tr>`:''}<tr class="go" data-i="${i.no}"><td class="m">${E(i.name)}</td>${i.opts.map(o=>`<td class="${c(o)}">${pc(o.p)}</td>`).join('')}${i.opts.map(o=>`<td class="${c(o)}">${nf(o.r)}</td>`).join('')}<td>${pc(i.multi)}</td><td>${pc(i.omit)}</td>${oth?`<td>${pc(i.other)}</td>`:''}</tr>`}).join('')}</tbody></table></div>
-  ${h2('info','분석 절차')}<p class="lead">고전검사이론(CTT)에 따라 아래 순서로 계산했습니다.</p>
+  ${irtSec(D)}
+  ${h2('info','분석 절차')}<p class="lead">고전검사이론(CTT)에 따라 아래 순서로 계산했습니다.${D.irt&&D.irt.on?' IRT는 같은 채점 결과로 따로 추정했습니다.':''}</p>
   <ol class="steps">${[['자료 정리',`빈칸과 0은 무응답, 두 개 이상 표시한 답은 중복 마킹으로 처리했습니다.${S.excluded?` 전체 무응답 ${n0(S.excluded)}명은 제외했습니다.`:''}`],['채점','정답표와 비교해 맞으면 1, 틀리거나 무응답이면 0으로 채점하고 더해 총점을 구했습니다.'],['점수 요약','총점을 100점 만점으로 환산하고 평균, 표준편차(n−1), 평균의 95% 신뢰구간(t분포)을 구했습니다.'],['문항 지표','문항마다 정답률(난이도)과 문항-총점 상관(변별도), 상위 27%와 하위 27% 집단의 정답률 차이를 구했습니다.'],['신뢰도','크론바흐 알파(0/1 채점에서는 KR-20과 같음)와 문항을 하나씩 뺐을 때의 알파를 구했습니다.'],['선지 분석','선지마다 선택률, 총점과의 상관, 점수 집단별 선택률을 구해 오답 선지의 작동과 정답 오류 가능성을 살폈습니다.'],['판정','아래 기준에 따라 양호, 주의, 검토로 나누었습니다.']].map(x=>`<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ol>
-  ${h2('target','판정 기준과 지표 설명')}<p class="lead">판정은 통계 신호에 따른 분류입니다. 최종 판단은 문항 내용 검토와 함께 하세요.</p>
+  ${h2('target','판정 기준과 지표 설명','j')}<p class="lead">판정은 통계 신호에 따른 분류입니다. 최종 판단은 문항 내용 검토와 함께 하세요.</p>
   <div class="tw"><table><thead><tr>${ths([['항목','l'],['판정','m'],['기준','l']])}</tr></thead><tbody>${crit.map(c=>`<tr><td class="l">${c[0]}</td><td class="m">${tag(c[1])}</td><td class="l">${c[2]}</td></tr>`).join('')}</tbody></table></div>
   <div style="margin-top:18px;font-size:14px;color:var(--sub);display:grid;gap:5px">
   <p><b>정답률</b> 전체 응시자 중 정답자의 비율입니다. 무응답과 중복 마킹은 오답으로 셉니다.</p><p><b>변별도</b> 문항 점수와 총점의 상관(점이연상관)입니다. 교정 변별도는 총점에서 해당 문항을 빼고 계산한 값입니다.</p>
   <p><b>상하위 차이</b> 총점 상위 27%와 하위 27% 집단의 정답률 차이입니다. 경계 점수의 동점자를 모두 포함하여 상위 ${n0(S.nhi)}명, 하위 ${n0(S.nlo)}명으로 계산했습니다.</p>
   <p><b>점수 집단</b> 총점 사분위로 나눈 네 집단입니다(하 ${n0(S.ng[0])}명, 중하 ${n0(S.ng[1])}명, 중상 ${n0(S.ng[2])}명, 상 ${n0(S.ng[3])}명).</p></div>
   <div class="tip" role="status"></div>`;
-  const box=el.querySelector('.dt'),segs=[...el.querySelectorAll('.seg button')],chips=[...el.querySelectorAll('.chips button')],tip=el.querySelector('.tip');let F=bad.length?'1':'0',Q='';
+  const box=el.querySelector('.dt'),segs=[...el.querySelectorAll('.seg button[data-f]')],chips=[...el.querySelectorAll('.chips button')],tip=el.querySelector('.tip');let F=bad.length?'1':'0',Q='';const shut=new Set();
+  const secs=fold(el);
   const show=()=>{segs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.f===F)));const a=F==='1'?bad:it;
     chips.forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.d===Q));b.lastChild.textContent=a.filter(i=>!b.dataset.d||i.domain===b.dataset.d).length;});
     const grid=l=>`<div class="cards">${l.map(i=>card(i,D)).join('')}</div>`,none='<p class="cap">점검 대상 문항이 없습니다.</p>';
-    box.innerHTML=!dom?(a.length?grid(a):none):D.domains.filter(d=>!Q||d.name===Q).map(d=>{const l=a.filter(i=>i.domain===d.name);return`<section class="dg"><h3>${E(d.name)}<small>${mk(0)}양호 ${d.n[0]}</small><small>${mk(1)}주의 ${d.n[1]}</small><small>${mk(2)}검토 ${d.n[2]}</small><small>평균 ${nf(d.m100,1)}점</small></h3>${l.length?grid(l):none}</section>`;}).join('');};
+    box.innerHTML=!dom?(a.length?grid(a):none):D.domains.filter(d=>!Q||d.name===Q).map(d=>{const l=a.filter(i=>i.domain===d.name);return`<section class="dg${shut.has(d.name)?' off':''}">${h3(d.name,`${E(d.name)}<small>${mk(0)}양호 ${d.n[0]}</small><small>${mk(1)}주의 ${d.n[1]}</small><small>${mk(2)}검토 ${d.n[2]}</small><small>평균 ${nf(d.m100,1)}점</small>`)}<div class="gb">${l.length?grid(l):none}</div></section>`;}).join('');};
   show();segs.forEach(b=>b.onclick=()=>{F=b.dataset.f;show();});chips.forEach(b=>b.onclick=()=>{Q=b.dataset.d;show();});
-  const go=n=>{const i=it[n-1];if(!el.querySelector('#it'+n)){if(!i.grade)F='0';if(Q&&Q!==i.domain)Q='';show();}const c=el.querySelector('#it'+n);el.querySelectorAll('.card.on').forEach(x=>x.classList.remove('on'));c.classList.add('on');c.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});};
-  el.onclick=e=>{const t=e.target.closest('[data-i]');if(t)go(t.dataset.i);};
+  const go=n=>{const i=it[n-1];if(!el.querySelector('#it'+n)){if(!i.grade)F='0';if(Q&&Q!==i.domain)Q='';show();}secs.open(secs.item);const c=el.querySelector('#it'+n),g=c.closest('.dg');if(g){g.classList.remove('off');shut.delete(i.domain);aria(g);}el.querySelectorAll('.card.on').forEach(x=>x.classList.remove('on'));c.classList.add('on');c.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});};
+  el.querySelectorAll('.icw').forEach(w=>{const b=[...w.querySelectorAll('.seg button')];b.forEach(x=>x.onclick=()=>{b.forEach(y=>y.setAttribute('aria-pressed',String(y===x)));w.classList.toggle('only',x.dataset.c==='1');});});
+  el.onclick=e=>{const b=e.target.closest('.dg .tg');if(b){const g=b.closest('.dg'),k=b.parentNode.dataset.g;g.classList.toggle('off');aria(g);if(box.contains(g))shut[g.classList.contains('off')?'add':'delete'](k);return;}const t=e.target.closest('[data-i]');if(t)go(t.dataset.i);};
   const move=e=>{const t=e.target.closest('.hit,.bn,.map button');if(!t){tip.style.display='none';return;}
     if(t.dataset.t)tip.innerHTML=t.dataset.t;else{const i=it[t.dataset.i-1];tip.innerHTML=`<b>${E(label(i))} · ${GN[i.grade]}</b><br>정답률 ${pc(i.p)}, 변별도 ${nf(i.r,3)}${i.flags.length?'<br>'+E(i.flags.map(f=>f[1]).join(', ')):''}`;}
     tip.style.display='block';const r=tip.getBoundingClientRect();tip.style.left=Math.min(innerWidth-r.width-8,e.clientX+14)+'px';tip.style.top=(e.clientY+r.height+24>innerHeight?e.clientY-r.height-10:e.clientY+16)+'px';};

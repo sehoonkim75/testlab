@@ -14,7 +14,7 @@ VIAddVersionKey /LANG=1042 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1042 "LegalCopyright" " "
 !define MUI_ICON "${STAGE}/app/app.ico"
 !define MUI_UNICON "${STAGE}/app/app.ico"
-!define MUI_WELCOMEPAGE_TEXT "고전검사이론(CTT) 기반 문항분석 프로그램을 설치합니다.$\r$\n$\r$\n브라우저를 쓰지 않는 Windows 프로그램입니다.$\r$\n관리자 권한이나 별도의 파이썬 설치가 필요하지 않습니다.$\r$\n$\r$\n계속하려면 [다음]을 누르세요."
+!define MUI_WELCOMEPAGE_TEXT "CTT와 IRT 기반 문항분석 프로그램을 설치합니다.$\r$\n$\r$\n브라우저를 쓰지 않는 Windows 프로그램입니다.$\r$\n관리자 권한이나 별도의 파이썬 설치가 필요하지 않습니다.$\r$\n$\r$\n계속하려면 [다음]을 누르세요."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION RunApp
 !define MUI_FINISHPAGE_RUN_TEXT "문항분석기 실행"
