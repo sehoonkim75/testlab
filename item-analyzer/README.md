@@ -26,6 +26,14 @@
 
 예시 결과: [`samples/모의자료_문항분석보고서.html`](samples/모의자료_문항분석보고서.html) (난수로 만든 모의 자료입니다)
 
+## 내려받기
+
+[설치 파일](https://github.com/sehoonkim75/testlab/releases/download/ctt-v2.3.0/ItemAnalyzer_Setup_2.3.0.zip) · [Portable](https://github.com/sehoonkim75/testlab/releases/download/ctt-v2.3.0/ItemAnalyzer_Portable_2.3.0.zip)
+
+- **설치 파일:** 압축을 풀고 안의 exe를 실행합니다. 관리자 권한과 파이썬이 필요 없습니다.
+- **Portable:** 압축을 모두 풀고 `문항분석기 실행.bat`을 실행합니다.
+- 코드 서명이 없어 ‘Windows의 PC 보호’ 창이 나올 수 있습니다. 대처 방법은 [관리 가이드](docs/관리가이드.md)의 문제 해결을 보세요.
+
 ## 사용 방법
 
 1. 첫 화면에서 **입력 양식 저장**을 눌러 양식을 받고, `응답` 시트(A2부터)와 `정답` 시트(B2부터)에 값만 붙여넣습니다.

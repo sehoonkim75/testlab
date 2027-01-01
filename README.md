@@ -130,6 +130,7 @@
 | 용도 | 소규모 필기전형, 내부 검토용 | 대규모 필기전형, 기관 보고용 등 심층 분석 |
 | 분석 | 고전검사이론(CTT) | CTT와 문항반응이론(IRT) |
 | 폴더 | 📁 [`item-analyzer`](./item-analyzer/) | 📁 [`item-analyzer-irt`](./item-analyzer-irt/) |
+| 내려받기 | 💾 [설치 파일](https://github.com/sehoonkim75/testlab/releases/download/ctt-v2.3.0/ItemAnalyzer_Setup_2.3.0.zip) · [Portable](https://github.com/sehoonkim75/testlab/releases/download/ctt-v2.3.0/ItemAnalyzer_Portable_2.3.0.zip) | 💾 [설치 파일](https://github.com/sehoonkim75/testlab/releases/download/irt-v3.2.1/ItemAnalyzerIRT_Setup_3.2.1.zip) · [Portable](https://github.com/sehoonkim75/testlab/releases/download/irt-v3.2.1/ItemAnalyzerIRT_Portable_3.2.1.zip) |
 | 기술문서 | 📘 [분석 로직](./item-analyzer/docs/분석로직.md) · [관리 가이드](./item-analyzer/docs/관리가이드.md) | 📘 [분석 로직](./item-analyzer-irt/docs/분석로직.md) · [관리 가이드](./item-analyzer-irt/docs/관리가이드.md) |
 
 **두 버전 공통**
@@ -164,7 +165,7 @@
 | 도구 | 방법 |
 | --- | --- |
 | 웹 도구 | HTML 파일을 내려받아 크롬·엣지 등 브라우저로 열면 바로 동작합니다. 엑셀·압축 기능은 인터넷 연결이 필요합니다. |
-| 문항분석기 | 소스에서 실행하거나 배포 파일을 만들어 설치합니다. [CTT 안내](./item-analyzer/README.md)와 [IRT 안내](./item-analyzer-irt/README.md)를 확인하세요. |
+| 문항분석기 | [Releases](https://github.com/sehoonkim75/testlab/releases)에서 설치 파일이나 Portable을 내려받아 압축을 풀고 실행합니다. [CTT 안내](./item-analyzer/README.md)와 [IRT 안내](./item-analyzer-irt/README.md)를 확인하세요. |
 
 ## 기술 스택
 
